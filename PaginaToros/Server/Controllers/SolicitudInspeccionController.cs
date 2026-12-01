@@ -6,6 +6,7 @@ using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
 using PaginaToros.Server.Services;
 using PaginaToros.Server.Utilidades;
+using PaginaToros.Shared.Helpers;
 using PaginaToros.Shared.Models;
 using PaginaToros.Shared.Models.Response;
 using System.Linq.Dynamic.Core;
@@ -326,6 +327,8 @@ namespace PaginaToros.Server.Controllers
                 entity.Nrosol = string.IsNullOrWhiteSpace(request.Nrosol)
                     ? await GetNextNrosolAsync()
                     : request.Nrosol;
+                entity.Icod = await ResolverInspectorAsync(
+                    request.Icod, entity.Codest, puedeElegir: !RequiresActiveSocioScope(accessContext), actual: null, cambioEstablecimiento: true);
 
                 var created = await _solicitudRepositorio.Crear(entity);
 
@@ -366,6 +369,12 @@ namespace PaginaToros.Server.Controllers
                         return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<Solici1DTO>());
                     }
 
+                    entityToEdit.Icod = await ResolverInspectorAsync(
+                        entity.Icod,
+                        entity.Codest,
+                        puedeElegir: !RequiresActiveSocioScope(accessContext),
+                        actual: entityToEdit.Icod,
+                        cambioEstablecimiento: !string.Equals(entityToEdit.Codest, entity.Codest, StringComparison.Ordinal));
                     entityToEdit.Nrosol = entity.Nrosol;
                     entityToEdit.Codest = entity.Codest;
                     entityToEdit.Fecsol = entity.Fecsol;
@@ -746,6 +755,62 @@ namespace PaginaToros.Server.Controllers
 
             return await _db.Estables.AsNoTracking().AnyAsync(
                 e => e.Ecod == solicitud.Codest && e.Codsoc == accessContext.ActiveSocioCode);
+        }
+
+        /// <summary>
+        /// Inspector que se guarda en la solicitud: el elegido en el formulario (solo un
+        /// administrador puede elegirlo, y tiene que existir); un socio conserva el que ya tenía
+        /// mientras no cambie el establecimiento; si no, el de la zona del establecimiento
+        /// (<see cref="InspectorSolicitud"/>).
+        /// </summary>
+        private async Task<string?> ResolverInspectorAsync(string? pedido, string? codest, bool puedeElegir, string? actual, bool cambioEstablecimiento)
+        {
+            if (puedeElegir && !string.IsNullOrWhiteSpace(pedido))
+            {
+                var icod = pedido.Trim();
+                if (await _db.Inspects.AnyAsync(x => x.Icod == icod))
+                {
+                    return icod;
+                }
+            }
+
+            if (!puedeElegir && !cambioEstablecimiento && !string.IsNullOrWhiteSpace(actual))
+            {
+                return actual;
+            }
+
+            return await InspectorPorZonaAsync(codest);
+        }
+
+        private async Task<string?> InspectorPorZonaAsync(string? codest)
+        {
+            if (string.IsNullOrWhiteSpace(codest))
+            {
+                return null;
+            }
+
+            var establecimiento = await _db.Estables.AsNoTracking()
+                .Where(x => x.Ecod == codest)
+                .Select(x => new { x.Codzon, x.Codpro })
+                .FirstOrDefaultAsync();
+            if (establecimiento == null)
+            {
+                return null;
+            }
+
+            var inspectores = await _db.Inspects.AsNoTracking().OrderBy(x => x.Id)
+                .Select(x => new { x.Icod, x.Codpro })
+                .ToListAsync();
+            var zonas = await _db.Zonas.AsNoTracking()
+                .Select(x => new { x.Zcod, x.Inspec })
+                .ToListAsync();
+
+            return InspectorSolicitud.PorEstablecimiento(
+                inspectores,
+                i => zonas.Where(z => z.Inspec == i.Icod).Select(z => z.Zcod),
+                i => i.Codpro,
+                establecimiento.Codzon,
+                establecimiento.Codpro)?.Icod;
         }
 
         private async Task<bool> IsAllowedEstablecimientoAsync(string? codest, UserSocioAccessContext accessContext)

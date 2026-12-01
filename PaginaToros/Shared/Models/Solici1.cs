@@ -31,6 +31,11 @@ namespace PaginaToros.Shared.Models
         public int? CodUsu { get; set; }
         public int Id { get; set; }
         public string? Anio { get; set; }
+        /// <summary>
+        /// Inspector asignado a la solicitud (INSPECT.ICOD). Se autoselecciona por la zona del
+        /// establecimiento y se puede cambiar; NULL en las solicitudes anteriores a 2026-12.
+        /// </summary>
+        public string? Icod { get; set; }
         public Estable? Establecimiento { get; set; }
         [JsonIgnore]
         public List<Solici1Aux>? ListaAux { get; set; }

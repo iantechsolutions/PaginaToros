@@ -2108,6 +2108,10 @@ namespace PaginaToros.Server.Context
                     .HasMaxLength(200)
                     .HasColumnName("Anio");
 
+                entity.Property(e => e.Icod)
+                    .HasMaxLength(6)
+                    .HasColumnName("ICOD");
+
             });
 
             modelBuilder.Entity<Solici1>()

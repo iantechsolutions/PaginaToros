@@ -241,4 +241,22 @@ static async Task EnsureDeclaracionSchemaAsync(IServiceProvider services)
         Console.Error.WriteLine($"No se pudo asegurar el esquema de DESEPLA3: {ex.Message}");
         throw;
     }
+
+    // Inspector de cada solicitud de inspección. Antes no se guardaba y la impresión lo
+    // deducía de un resultado con el mismo número, que desde que las numeraciones se
+    // separaron puede ser de otro establecimiento. EF lee la columna en toda consulta de
+    // SOLICI1. Ver Server/Sql/20261201_solici1_icod.sql.
+    const string solici1Sql = @"
+        ALTER TABLE `SOLICI1`
+            ADD COLUMN IF NOT EXISTS `ICOD` VARCHAR(6) NULL DEFAULT NULL;";
+
+    try
+    {
+        await db.Database.ExecuteSqlRawAsync(solici1Sql);
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"No se pudo asegurar el esquema de SOLICI1: {ex.Message}");
+        throw;
+    }
 }

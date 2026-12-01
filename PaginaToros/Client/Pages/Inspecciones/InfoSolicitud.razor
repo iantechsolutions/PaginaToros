@@ -7,6 +7,7 @@
 @inject IInspectServicio _inspectServicio
 @inject ISocioServicio _socioServicio
 @inject IJSRuntime _js
+@using PaginaToros.Shared.Helpers
 <style>
     @@page {
         margin: 0;
@@ -330,7 +331,7 @@ else
 
 
             var r = await _inspectServicio.LimitadosFiltradosIncludeZonas(0, 0);
-            Inspectores = r.List;
+            Inspectores = (r.List ?? new List<InspectDTO>()).OrderBy(x => x.Id).ToList();
 
             if (id != 0)
             {
@@ -343,11 +344,38 @@ else
                 var auxs = await _solici1AuxServicio.GetBySolId(id);
                 ListaSoliAux = auxs.List;
 
-                // Igualdad exacta (no Contains): evita asignar el inspector de OTRO reporte de inspeccion
-                // cuyo Nrores sea, por ejemplo, "15" siendo que se busca "1".
+                // Igualdad exacta (no Contains) y del MISMO establecimiento: resultados y solicitudes
+                // ya no comparten numeración, así que el resultado con el número de la solicitud puede
+                // ser de otro establecimiento (p. ej. 009745 de TECKA vs. el resultado 009745 de PIEDRA BLANCA).
                 var nrosolEscapado = (oSolicitud.Nrosol ?? string.Empty).Trim().ToUpper().Replace("\"", "\\\"");
-                filtro = $"(Nrores == null ? \"\" : Nrores).Trim().ToUpper() == \"{nrosolEscapado}\"";
+                var codestEscapado = (oSolicitud.Codest ?? string.Empty).Replace("\"", "\\\"");
+                filtro = $"(Nrores == null ? \"\" : Nrores).Trim().ToUpper() == \"{nrosolEscapado}\" && Estcod == \"{codestEscapado}\"";
                 var rt = await _resin1Servicio.LimitadosFiltrados(0, 1, filtro);
+
+                // 1) el inspector guardado en la solicitud (desde 2026-12); 2) el del resultado de esta
+                // solicitud; 3) el de la zona del establecimiento (o de su provincia).
+                if (!string.IsNullOrWhiteSpace(oSolicitud.Icod))
+                {
+                    Inspector = Inspectores.FirstOrDefault(x => x.Icod == oSolicitud.Icod);
+                }
+
+                if (Inspector is null && rt.List?.Count > 0)
+                {
+                    var inspecId = rt.List.First().Icod;
+                    Inspector = Inspectores.FirstOrDefault(x => x.Icod == inspecId);
+                }
+
+                if (Inspector is null)
+                {
+                    var est = oSolicitud.Establecimiento;
+                    Inspector = InspectorSolicitud.PorEstablecimiento(
+                        Inspectores,
+                        i => i.Zonas?.Select(z => z.Zcod),
+                        i => i.Codpro,
+                        est?.Codzon,
+                        est?.Codpro) ?? new InspectDTO();
+                }
+
                 Console.WriteLine("ver");
                 var socioId = oSolicitud.Establecimiento.Socio.Id;
 
@@ -368,49 +396,6 @@ else
 
 
                 disponibles = Math.Round(Declaraciones.Sum(x => x.Cantv.HasValue ? (x.Tipse == "IR" ? Math.Round((double)(x.Cantv * 0.8) / 2) : Math.Round((double)(x.Cantv * 0.85) / 2)) : 0));
-
-                Console.WriteLine(rt.List.Count());
-                if (rt.List.Count > 0)
-                {  
-                    var inspecId = rt.List.FirstOrDefault().Icod;
-
-                    Inspector = Inspectores.Where(x => x.Icod == inspecId).FirstOrDefault();
-                }
-                if (Inspector is null)
-                {
-                    Estable? est = oSolicitud.Establecimiento;
-                    if (est != null)
-                    {
-                        
-                        var inspec = Inspectores.FirstOrDefault(inspector => inspector.Zonas.Any(zona => zona.Zcod == est.Codzon));
-                        if (inspec != null)
-                        {
-                            Inspector = inspec;
-                        }
-                        else
-                        {
-                            if (Inspectores.Any(x => x.Provincia.Pcod == socio.Provincia.Pcod))
-                            {
-                                Inspector = Inspectores.First(x => x.Provincia.Pcod == socio.Provincia.Pcod);
-                            }
-                            else
-                            {
-                                Inspector = new InspectDTO();
-                            }
-                        }
-                    }
-                    else{
-
-                        if (Inspectores.Any(x => x.Provincia.Pcod == socio.Provincia.Pcod))
-                        {
-                            Inspector = Inspectores.Where(x => x.Provincia.Pcod == socio.Provincia.Pcod).First();
-                        }
-                        else
-                        {
-                            Inspector = new InspectDTO();
-                        }
-                    }
-                }
 
             }
         }

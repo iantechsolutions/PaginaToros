@@ -4,6 +4,8 @@
     @inject ISolici1AuxServicio _solici1AuxServicio
     @inject IEstableServicio _estableServicio
     @inject ISocioServicio _socioServicio
+    @inject IInspectServicio _inspectServicio
+    @using PaginaToros.Shared.Helpers
     @inject HttpClient http
     @inject NavigationManager Navigation
     @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -64,6 +66,23 @@
                             </BlazoredTypeahead>
 
                             <ValidationMessage For="(() => oSolici1.Codest)" style="color:red;" />
+                        </div>
+                        <div class="col-sm">
+                            <label for="inspector-solicitud">Inspector</label>
+                            @* La leyenda no se muestra: aparece solo al pasar el mouse cuando el inspector
+                               es el de la zona del establecimiento (autoseleccionado). *@
+                            <select id="inspector-solicitud"
+                                    class="form-select"
+                                    value="@(oSolici1.Icod ?? string.Empty)"
+                                    title="@(inspectorAutoseleccionado ? InspectorSolicitud.LeyendaAutoseleccion : null)"
+                                    disabled="@esSocio"
+                                    @onchange="OnInspectorChanged">
+                                <option value="">Sin asignar</option>
+                                @foreach (var inspector in inspectores)
+                                {
+                                    <option value="@inspector.Icod">@inspector.Nombre</option>
+                                }
+                            </select>
                         </div>
                         <div class="col-sm">
                             <label>Fecha de Solicitud</label><br/>
@@ -176,6 +195,9 @@
         bool activoControl = false;
         SocioDTO? socioSeleccionado = null;
         EstableDTO establecimientoSeleccionado = new();
+        List<InspectDTO> inspectores = new();
+        // true mientras el inspector sea el de la zona del establecimiento (muestra la leyenda al pasar el mouse).
+        bool inspectorAutoseleccionado;
 
 
         private ClaimsPrincipal? user;
@@ -198,6 +220,8 @@
             socios = rta.List;
             var respuesta = await _estableServicio.LimitadosFiltradosNoInclude(0, 0);
             establecimientos = respuesta.List;
+            var rtaInspectores = await _inspectServicio.LimitadosFiltradosIncludeZonas(0, 0, string.Empty);
+            inspectores = (rtaInspectores.List ?? new List<InspectDTO>()).OrderBy(x => x.Id).ToList();
             Console.WriteLine($"[AddSolicitudInspeccion] Init Id={Id}, esSocio={esSocio}, socios={socios?.Count ?? 0}, establecimientos={establecimientos?.Count ?? 0}");
             if (Id != 0)
             {
@@ -220,6 +244,13 @@
                     }
                     establecimientoSeleccionado = establecimientos.Where(x => x.Ecod == oSolici1.Codest).FirstOrDefault();
                     socioSeleccionado = socios.Where(x => x.Scod == establecimientoSeleccionado.Codsoc).FirstOrDefault();
+                    // Las solicitudes anteriores a 2026-12 no guardaban inspector: se propone el de la zona.
+                    var icodZona = InspectorDeZona(establecimientoSeleccionado);
+                    if (string.IsNullOrWhiteSpace(oSolici1.Icod))
+                    {
+                        oSolici1.Icod = icodZona;
+                    }
+                    inspectorAutoseleccionado = oSolici1.Icod != null && oSolici1.Icod == icodZona;
                     Console.WriteLine(
                         $"[AddSolicitudInspeccion] Editando solicitud Id={oSolici1.Id}, Nrosol={oSolici1.Nrosol}, Codest={oSolici1.Codest ?? "(null)"}, " +
                         $"EstablecimientoEncontrado={(establecimientoSeleccionado != null)}, CodsocEstable={establecimientoSeleccionado?.Codsoc ?? "(null)"}, " +
@@ -497,11 +528,31 @@
 
         establecimientoSeleccionado = e;
         oSolici1.Codest = e.Ecod;
+        // Otro establecimiento: se vuelve a proponer el inspector de su zona (se puede cambiar).
+        oSolici1.Icod = InspectorDeZona(e);
+        inspectorAutoseleccionado = oSolici1.Icod != null;
         Console.WriteLine($"[AddSolicitudInspeccion] Establecimiento seleccionado. Ecod={e.Ecod ?? "(null)"}, Nombre={e.Nombre ?? "(null)"}, Codsoc={e.Codsoc ?? "(null)"}, Codpro={e.Codpro ?? "(null)"}, Codzon={e.Codzon ?? "(null)"}");
 
     }
 
 
+
+    private void OnInspectorChanged(ChangeEventArgs args)
+    {
+        var icod = args.Value?.ToString();
+        oSolici1.Icod = string.IsNullOrWhiteSpace(icod) ? null : icod;
+        inspectorAutoseleccionado = oSolici1.Icod != null && oSolici1.Icod == InspectorDeZona(establecimientoSeleccionado);
+    }
+
+    private string? InspectorDeZona(EstableDTO? establecimiento)
+        => establecimiento == null
+            ? null
+            : InspectorSolicitud.PorEstablecimiento(
+                inspectores,
+                i => i.Zonas?.Select(z => z.Zcod),
+                i => i.Codpro,
+                establecimiento.Codzon,
+                establecimiento.Codpro)?.Icod;
 
         async Task cancel()
         {
