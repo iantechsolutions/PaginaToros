@@ -598,6 +598,9 @@ namespace PaginaToros.Server.Controllers
             return s.Substring(0, 2) + new string('*', s.Length - 4) + s.Substring(s.Length - 2, 2);
         }
 
+        // Listado de usuarios (nombre, DNI, mail, teléfono): solo administradores. El controller no
+        // tiene [Authorize] de clase, así que va por acción.
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "USUARIOMAESTRO,ADMINISTRADOR")]
         [HttpGet("GetUsers/{search}/{status}/{actualPage}")]
         public async Task<ActionResult> GetUsers(string search, string status, int actualPage)
         {
@@ -615,6 +618,9 @@ namespace PaginaToros.Server.Controllers
             }
         }
 
+        // Listado de usuarios (nombre, DNI, mail, teléfono): solo administradores. El controller no
+        // tiene [Authorize] de clase, así que va por acción.
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "USUARIOMAESTRO,ADMINISTRADOR")]
         [HttpGet("SearchUsersPaged")]
         public async Task<ActionResult> SearchUsersPaged(int skip, int take, string? searchText = null, string? status = null, string? sortBy = null, bool sortDescending = true)
         {
