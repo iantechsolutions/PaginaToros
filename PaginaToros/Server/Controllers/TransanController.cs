@@ -123,6 +123,42 @@ namespace PaginaToros.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, _ResponseDTO);
             }
         }
+        /// <summary>
+        /// Listado paginado con total y orden aplicado a todo el conjunto filtrado. sortBy admite
+        /// solo los campos de TransanRepositorio.Orden; cualquier otro usa el orden por defecto.
+        /// Un socio queda acotado a su razón social activa (vendedor o comprador).
+        /// </summary>
+        [HttpGet]
+        [Route("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var accessContext = await _userSocioContextService.ResolveAsync(User);
+                if (RequiresActiveSocioScope(accessContext) && string.IsNullOrWhiteSpace(accessContext.ActiveSocioCode))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<PagedResponse<TransanDTO>>());
+                }
+
+                var effectiveExpression = RequiresActiveSocioScope(accessContext)
+                    ? AppendFilter(expression, BuildActiveSocioFilter(accessContext.ActiveSocioCode!))
+                    : expression;
+
+                var (items, totalCount) = await _TransanRepositorio.SearchPagedAsync(skip, take, effectiveExpression, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<TransanDTO>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<TransanDTO> { Items = _mapper.Map<List<TransanDTO>>(items), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<TransanDTO>> { Exito = 0, Mensaje = ex.Message });
+            }
+        }
+
         [HttpGet]
         [Route("LimitadosFiltrados")]
         public async Task<IActionResult> LimitadosFiltrados(int skip, int take, string? expression = null)

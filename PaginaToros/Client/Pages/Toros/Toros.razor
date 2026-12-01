@@ -50,6 +50,12 @@
         min-width: 0;
     }
 
+    .toros-sort-row {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: .55rem;
+    }
+
     .toros-status-row {
         display: flex;
         align-items: center;
@@ -535,6 +541,10 @@
             </div>
         </div>
 
+        <div class="toros-sort-row">
+            <SortSelector Sort="sort" OnChange="OnSortChanged" Disabled="@metadataLoading" />
+        </div>
+
         @if (activeChips.Any() || metadataLoading || filtersApplying || tableLoading)
         {
             <div class="toros-status-row">
@@ -678,7 +688,7 @@
                         TItem="TorosuniDTO"
                         IsLoading="@tableLoading"
                         AllowColumnResize="true"
-                        AllowSorting="true"
+                        AllowSorting="false"
                         AllowPaging="true"
                         ShowPagingSummary="true"
                         Density="Density.Compact"
@@ -694,6 +704,7 @@
             </EmptyTemplate>
             <Columns>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="CodEstado" Title="Estado" Width="74px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="estado" Title="Estado" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         <span class="estado-badge @(data.CodEstado == "1" ? "activo" : string.Empty)" title="@TranslateEstado(data.CodEstado)">
                             @TranslateEstado(data.CodEstado)
@@ -704,22 +715,27 @@
                     <Template Context="data"><span title="@TranslateTipo(data.TipToro)">@TranslateTipo(data.TipToro)</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="Socio.Nombre" Title="Propietario" Width="132px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="propietario" Title="Propietario" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data"><span title="@data.Socio?.Nombre">@data.Socio?.Nombre</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="Establecimiento.Nombre" Title="Establecimiento" Width="138px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="establecimiento" Title="Establecimiento" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data"><span title="@GetEstablecimientoNombre(data)">@GetEstablecimientoNombre(data)</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="Variedad" Title="Var." Width="52px" />
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="NomDad" Title="Nombre del toro" Width="156px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="nombreToro" Title="Nombre del toro" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data"><span title="@data.NomDad">@data.NomDad</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="Tatpart" Title="Tatuaje" Width="84px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="tatuaje" Title="Tatuaje" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data"><span title="@data.Tatpart">@data.Tatpart</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="NrTsan" Title="Tip./ADN" Width="92px">
                     <Template Context="data"><span title="@data.NrTsan">@data.NrTsan</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="Nacido" Title="Nacimiento" Width="92px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="fechaNacimiento" Title="Nacimiento" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @if (data.Nacido.HasValue)
                         {
@@ -728,6 +744,7 @@
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TorosuniDTO" Property="Fechasba" Title="Alta" Width="92px">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="fechaS" Title="Alta" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @if (!string.IsNullOrWhiteSpace(data.Fechasba))
                         {
@@ -800,11 +817,33 @@
     private int metadataRequestVersion;
     private int tableRequestVersion;
 
+    // Orden del listado. Las claves son las de TorosRepositorio.ApplyOrdering (TorosFilterState.SortBy)
+    // y se guardan en la URL. Por defecto, el orden de siempre: activos primero y después el último
+    // cargado; en ese caso no se guarda nada en la URL.
+    private readonly ListSort sort = new(
+        new[]
+        {
+            new SortField(SortEstado, "Estado", SortValueKind.Text, "Inactivos primero", "Activos primero", FirstDescending: true),
+            new SortField("createdAt", "Fecha de carga", SortValueKind.Date),
+            new SortField("fechaS", "Fecha de alta", SortValueKind.Date),
+            new SortField("fechaNacimiento", "Nacimiento", SortValueKind.Date),
+            new SortField("nombreToro", "Nombre del toro", SortValueKind.Text),
+            new SortField("hba", "HBA", SortValueKind.Text),
+            new SortField("tatuaje", "Tatuaje", SortValueKind.Text),
+            new SortField("propietario", "Propietario", SortValueKind.Text),
+            new SortField("establecimiento", "Establecimiento", SortValueKind.Text),
+        },
+        defaultKey: SortEstado,
+        defaultDescending: true);
+
+    private const string SortEstado = "estado";
+
     protected override async Task OnInitializedAsync()
     {
         isAdminOrMaster = await UserHasAnyRoleAsync("ADMINISTRADOR", "USUARIOMAESTRO");
         esSocio = await UserHasRole("Socio");
         FilterQueryStateHelper.ApplyTorosQuery(draftFilters, nav.Uri);
+        SyncSortFromState(draftFilters);
         appliedFilters.CopyFrom(draftFilters);
 
         if (esSocio && !isAdminOrMaster)
@@ -848,7 +887,6 @@
 
         try
         {
-            ApplySortFromArgs(args);
             var response = await _torosServicio.Search(appliedFilters.ToRequest(args.Skip ?? 0, args.Top ?? 15, GetScopedSocioIds()));
             if (requestId != tableRequestVersion)
             {
@@ -958,6 +996,7 @@
         filtersApplying = true;
         draftFilters.Clear();
         appliedFilters.Clear();
+        SyncSortFromState(appliedFilters);
         adminSocioSeleccionado = null;
         ResetDependentMetadata();
         BuildActiveChips();
@@ -1265,40 +1304,36 @@
         }
     }
 
-    private void ApplySortFromArgs(LoadDataArgs args)
+    // Selector o encabezado: guarda el orden en los filtros (y la URL) y vuelve a la primera página.
+    private async Task OnSortChanged()
     {
-        var orderBy = args.OrderBy ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(orderBy))
+        var esPorDefecto = sort.IsSortedBy(SortEstado) && sort.Descending;
+        appliedFilters.SortBy = esPorDefecto ? string.Empty : sort.Key;
+        appliedFilters.SortDirection = esPorDefecto ? string.Empty : sort.Descending ? "desc" : "asc";
+        draftFilters.SortBy = appliedFilters.SortBy;
+        draftFilters.SortDirection = appliedFilters.SortDirection;
+        PersistQueryState();
+        await ReloadGridFromStartAsync();
+    }
+
+    // Muestra en el selector el orden de los filtros (el de la URL o, tras limpiar, el de por defecto).
+    // Una clave que el selector no conoce se descarta: el servidor la ignoraría igual.
+    private void SyncSortFromState(TorosFilterState state)
+    {
+        var field = sort.Fields.FirstOrDefault(x => string.Equals(x.Key, state.SortBy?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (field == null)
         {
+            state.SortBy = string.Empty;
+            state.SortDirection = string.Empty;
+            sort.Set(SortEstado, descending: true);
             return;
         }
 
-        var parts = orderBy.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var property = parts.FirstOrDefault() ?? string.Empty;
-        var direction = parts.Length > 1 ? parts[1] : "asc";
-        var sortBy = MapSortProperty(property);
-
-        appliedFilters.SortBy = sortBy;
-        appliedFilters.SortDirection = direction.Equals("desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
-        draftFilters.SortBy = appliedFilters.SortBy;
-        draftFilters.SortDirection = appliedFilters.SortDirection;
-    }
-
-    private static string MapSortProperty(string property)
-    {
-        return property.ToLowerInvariant() switch
-        {
-            "codestado" => "estado",
-            "socio.nombre" => "propietario",
-            "establecimiento.nombre" => "establecimiento",
-            "nomdad" => "nombreToro",
-            "fechasba" => "fechaS",
-            "hba" => "hba",
-            "tatpart" => "tatuaje",
-            "nacido" => "fechaNacimiento",
-            "createdat" => "createdAt",
-            _ => string.Empty
-        };
+        var descending = string.Equals(state.SortDirection, "desc", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(state.SortDirection, "descending", StringComparison.OrdinalIgnoreCase);
+        sort.Set(field.Key, descending);
+        state.SortBy = field.Key;
+        state.SortDirection = descending ? "desc" : "asc";
     }
 
     private void SetSocio(TorosFilterState state, SocioLookupItemDTO? socio)

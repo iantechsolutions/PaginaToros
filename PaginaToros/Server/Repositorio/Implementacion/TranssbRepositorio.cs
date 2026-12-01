@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
@@ -46,6 +47,33 @@ namespace PaginaToros.Server.Repositorio.Implementacion
                 throw;
             }
         }
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/Transferencias/Toros/TransferenciasSb.razor. Por defecto, la fecha de
+        // transferencia más reciente primero (FECTRANS siempre está cargada). Los datos del toro
+        // (HBA, tatuaje, nombre) no son columnas de TRANSSB: no se ordena por ellos.
+        public static readonly SortMap<Transsb> Orden = new SortMap<Transsb>(x => x.Id, nameof(Transsb.Fectrans), defaultDescending: true)
+            .Add(nameof(Transsb.Fectrans), x => x.Fectrans)
+            .AddId(nameof(Transsb.Id))
+            .AddNumericText(nameof(Transsb.NroTrans), x => x.NroTrans)
+            .Add(nameof(Transsb.NroOrden), x => x.NroOrden)
+            .Add(nameof(Transsb.Vnom), x => x.Vnom)
+            .Add(nameof(Transsb.Cnom), x => x.Cnom)
+            .Add("Establecimiento.Nombre", x => x.Establecimiento!.Nombre);
+
+        public Task<(List<Transsb> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+        {
+            IQueryable<Transsb> query = _dbContext.Transsbs
+                .AsNoTracking()
+                .Include(t => t.Establecimiento);
+
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            return query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
+        }
+
         public async Task<List<Transsb>> LimitadosFiltrados(int skip, int take, string? expression = null)
         {
             IQueryable<Transsb> q = _dbContext.Transsbs

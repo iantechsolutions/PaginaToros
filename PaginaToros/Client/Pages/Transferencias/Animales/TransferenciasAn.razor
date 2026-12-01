@@ -33,20 +33,24 @@
     </button>
 </PageHeader>
 
+<PageToolbar>
+    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+</PageToolbar>
 
-
-
-@if (oRespuesta.List != null)
+@if (pagina.Items != null)
 {
 
     <div class="tablacontent pt-grid">
-        <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading="isLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+        <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                         Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                        Count="cantidad" Data="@oRespuesta.List" LoadData="LoadData" TItem="TransanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                        Count="pagina.Count" Data="@pagina.Items" LoadData="LoadData" TItem="TransanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
             <Columns>
 
-                <RadzenDataGridColumn TItem="TransanDTO" Property="NroCert" Title="Nro Certificado" Width="4.5%" />
+                <RadzenDataGridColumn TItem="TransanDTO" Property="NroCert" Title="Nro Certificado" Width="4.5%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="NroCert" Title="Nro Certificado" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TransanDTO" Property="FchUsu" Title="Fecha de Proceso" Width="6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="FchUsu" Title="Fecha de Proceso" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @if (data.FchUsu.HasValue)
                         {
@@ -55,6 +59,7 @@
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TransanDTO" Property="Fecvta" Title="Fecha de Venta" Width="6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Fecvta" Title="Fecha de Venta" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @if (data.Fecvta.HasValue)
                         {
@@ -66,25 +71,45 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="TransanDTO" Property="Vnom" Title="Socio Vendedor" Width="6%"/>
-                <RadzenDataGridColumn TItem="TransanDTO" Property="Cnom" Title="Socio Comprador" Width="6%"/>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="Vnom" Title="Socio Vendedor" Width="6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Vnom" Title="Socio Vendedor" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="Cnom" Title="Socio Comprador" Width="6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Cnom" Title="Socio Comprador" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TransanDTO" Property="Plant" Title="De Plantel" Width="6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Plant" Title="De Plantel" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @FormatPlantel(data.Plant, data.PlantOrigenAnioex)
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TransanDTO" Property="NvoPla" Title="A Plantel" Width="6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="NvoPla" Title="A Plantel" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @FormatPlantel(data.NvoPla, data.PlantDestinoAnioex)
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="TransanDTO" Property="CantHem" Title="Cant Hembras" Width="6.6%" />
-                <RadzenDataGridColumn TItem="TransanDTO" Property="CantMach" Title="Cant Machos" Width="6.6%" />
-                <RadzenDataGridColumn TItem="TransanDTO" Property="Tiphac" Title="Tipo de hacienda" Width="6.6%" />
-                <RadzenDataGridColumn TItem="TransanDTO" Property="Hemsta" Title="Estado de las Hembras" Width="6.6%" />
-                <RadzenDataGridColumn TItem="TransanDTO" Property="Tipohem" Title="Tipo de hembras" Width="6.6%" />
-                <RadzenDataGridColumn TItem="TransanDTO" Property="CantChem" Title="Cant C/Hembras" Width="6.6%" />
-                <RadzenDataGridColumn TItem="TransanDTO" Property="CantCmach" Title="Cant C/Machos" Width="6.6%" />
+                <RadzenDataGridColumn TItem="TransanDTO" Property="CantHem" Title="Cant Hembras" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="CantHem" Title="Cant Hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="CantMach" Title="Cant Machos" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="CantMach" Title="Cant Machos" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="Tiphac" Title="Tipo de hacienda" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Tiphac" Title="Tipo de hacienda" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="Hemsta" Title="Estado de las Hembras" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Hemsta" Title="Estado de las Hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="Tipohem" Title="Tipo de hembras" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Tipohem" Title="Tipo de hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="CantChem" Title="Cant C/Hembras" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="CantChem" Title="Cant C/Hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="TransanDTO" Property="CantCmach" Title="Cant C/Machos" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="CantCmach" Title="Cant C/Machos" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="TransanDTO" Property="" Title="" Filterable="false" Width="3.33%">
                     <Template Context="data">
                         <button class="btn" position="absolute" title="Editar Certificado" @onclick="() => add(data.Id)"><FeatherEdit Size="16" Color="green" /></button>
@@ -128,18 +153,24 @@ else
             </button>
         </PageHeader>
 
+        <PageToolbar>
+            <SortSelector Sort="sort" OnChange="OnSortChanged" />
+        </PageToolbar>
 
-        @if (oRespuesta.List != null)
+        @if (pagina.Items != null)
         {
 
             <div class="tablacontent pt-grid">
-                <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading="isLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+                <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                                 Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                                Count="cantidad" Data="@oRespuesta.List" TItem="TransanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                                Count="pagina.Count" Data="@pagina.Items" LoadData="LoadData" TItem="TransanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
                     <Columns>
 
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="NroCert" Title="Nro Certificado" Width="5.3%" />
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="NroCert" Title="Nro Certificado" Width="5.3%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="NroCert" Title="Nro Certificado" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="TransanDTO" Property="FchUsu" Title="Fecha de Proceso" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="FchUsu" Title="Fecha de Proceso" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @if (data.FchUsu.HasValue)
                                 {
@@ -148,6 +179,7 @@ else
                             </Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="TransanDTO" Property="Fecvta" Title="Fecha de Venta" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Fecvta" Title="Fecha de Venta" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @if (data.Fecvta.HasValue)
                                 {
@@ -159,25 +191,45 @@ else
                                 }
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="Vnom" Title="Socio Vendedor" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="Cnom" Title="Socio Comprador" Width="6.6%" />
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="Vnom" Title="Socio Vendedor" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Vnom" Title="Socio Vendedor" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="Cnom" Title="Socio Comprador" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Cnom" Title="Socio Comprador" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="TransanDTO" Property="Plant" Title="De Plantel" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Plant" Title="De Plantel" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @FormatPlantel(data.Plant, data.PlantOrigenAnioex)
                             </Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="TransanDTO" Property="NvoPla" Title="A Plantel" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="NvoPla" Title="A Plantel" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @FormatPlantel(data.NvoPla, data.PlantDestinoAnioex)
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantHem" Title="Cant Hembras" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantMach" Title="Cant Machos" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="Tiphac" Title="Tipo de hacienda" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="Hemsta" Title="Estado de las Hembras" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="Tipohem" Title="Tipo de hembras" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantChem" Title="Cant C/Hembras" Width="6.6%" />
-                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantCmach" Title="Cant C/Machos" Width="6.6%" />
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantHem" Title="Cant Hembras" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="CantHem" Title="Cant Hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantMach" Title="Cant Machos" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="CantMach" Title="Cant Machos" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="Tiphac" Title="Tipo de hacienda" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Tiphac" Title="Tipo de hacienda" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="Hemsta" Title="Estado de las Hembras" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Hemsta" Title="Estado de las Hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="Tipohem" Title="Tipo de hembras" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Tipohem" Title="Tipo de hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantChem" Title="Cant C/Hembras" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="CantChem" Title="Cant C/Hembras" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransanDTO" Property="CantCmach" Title="Cant C/Machos" Width="6.6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="CantCmach" Title="Cant C/Machos" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                     </Columns>
 
                 </RadzenDataGrid>
@@ -195,9 +247,31 @@ else
     [CascadingParameter] public IModalService Modal { get; set; } = default!;
     public RadzenDataGrid<TransanDTO>? grid;
     int currentPage;
-    bool isLoading = false;
-    int cantidad;
     int idSocio = 0;
+    readonly PagedGridLoader<TransanDTO> pagina = new();
+
+    // Orden inicial: la fecha de proceso más reciente primero (el de siempre). Los campos coinciden
+    // con la Property de cada columna y con TransanRepositorio.Orden.
+    readonly ListSort sort = new(
+        new[]
+        {
+            new SortField("FchUsu", "Fecha de proceso", SortValueKind.Date),
+            new SortField("Fecvta", "Fecha de venta", SortValueKind.Date),
+            new SortField("NroCert", "Nro certificado", SortValueKind.Number),
+            new SortField("Vnom", "Socio vendedor", SortValueKind.Text),
+            new SortField("Cnom", "Socio comprador", SortValueKind.Text),
+            new SortField("Plant", "De plantel", SortValueKind.Text),
+            new SortField("NvoPla", "A plantel", SortValueKind.Text),
+            new SortField("CantHem", "Cant. hembras", SortValueKind.Number),
+            new SortField("CantMach", "Cant. machos", SortValueKind.Number),
+            new SortField("Tiphac", "Tipo de hacienda", SortValueKind.Text),
+            new SortField("Hemsta", "Estado de las hembras", SortValueKind.Text),
+            new SortField("Tipohem", "Tipo de hembras", SortValueKind.Text),
+            new SortField("CantChem", "Cant. c/hembras", SortValueKind.Number),
+            new SortField("CantCmach", "Cant. c/machos", SortValueKind.Number),
+        },
+        defaultKey: "FchUsu",
+        defaultDescending: true);
     Dictionary<string, string> traductorTipo = new Dictionary<string, string>{
         {"P","Puro Pedigree (SRA)"},
         {"S","S/"},
@@ -205,7 +279,6 @@ else
         {"A","Patagonico"}
     };
     public bool allowFiltering = false;
-    public Respuesta<List<TransanDTO>> oRespuesta = new Respuesta<List<TransanDTO>>();
 
     private static string FormatPlantel(string? codigo, string? anioex)
         => string.IsNullOrWhiteSpace(codigo)
@@ -215,26 +288,34 @@ else
                 : $"{codigo} - {anioex}";
     protected override async Task OnInitializedAsync()
     {
-
-        await Get();
-    }
-    async Task Get()
-    {
-        var esSocio = await UserHasRole("Socio");
-        if (!esSocio)
-        {
-            var c = await _transanServicio.CantidadTotal();
-            cantidad = c.List;
-            oRespuesta = await _transanServicio.Lista(0, 15);
-        }
-        else
+        if (await UserHasRole("Socio"))
         {
             idSocio = await CurrentUserHelper.GetCurrentSocioIdAsync(AuthenticationStateProvider, Http) ?? 0;
-            oRespuesta = await _transanServicio.LimitadosFiltrados(0, 0, string.Empty);
-            cantidad = oRespuesta.List?.Count ?? 0;
         }
-        StateHasChanged();
+
+        await CargarPagina(0, 15, null);
     }
+
+    // Paginado, filtrado y ordenado en el servidor; a un socio el servidor lo acota a su razón social.
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    Task CargarPagina(int skip, int top, string? filtro)
+        => pagina.LoadAsync(
+            () => _transanServicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar las transferencias. {mensaje}", SweetAlertIcon.Error));
+
+    Task OnSortChanged() => PagedGridLoader<TransanDTO>.ReloadFromStartAsync(grid);
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
+    {
+        if (grid != null)
+        {
+            await grid.Reload();
+        }
+    }
+
     private async Task<bool> UserHasRole(string role)
     {
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
@@ -254,8 +335,6 @@ else
         await grid.Reload();
         if (response)
         {
-            oRespuesta.List.Remove(oRespuesta.List.Where(x => x.Id == id).FirstOrDefault());
-
             if (currentPage >= grid.Count / grid.PageSize && grid.Count != 0)
             {
                 await grid.GoToPage(currentPage - 1);
@@ -331,8 +410,7 @@ else
                 }
                 else
                 {
-                    await Get();
-                    await grid.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -361,30 +439,9 @@ else
             }
             else
             {
-                await Get();
-                await grid.GoToPage(currentPage);
+                await Refrescar();
             }
         }
     }
-
-    async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
-        if (!string.IsNullOrEmpty(args.Filter))
-        {
-            oRespuesta = await _transanServicio.LimitadosFiltrados(args.Skip.Value, args.Top.Value, args.Filter);
-            // oRespuesta.List = oRespuesta.List.Where(args.Filter)
-        }
-        else
-        {
-            oRespuesta = await _transanServicio.Lista(args.Skip.Value, args.Top.Value);
-        }
-
-        isLoading = false;
-    }
-
-  
-
-
 
 }

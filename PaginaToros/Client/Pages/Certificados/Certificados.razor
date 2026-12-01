@@ -3,6 +3,7 @@
 @using PaginaToros.Shared.Models
 @using PaginaToros.Client.Servicios.Contrato;
 @using Blazored.Typeahead;
+@using PaginaToros.Shared.Helpers
 @inject ISocioServicio _socioServicio
 @inject ICertifsemanServicio _certifsemanServicio
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -46,7 +47,7 @@
                 </button>
             </PageHeader>
 
-            @if (oRespuesta.List != null)
+            @if (pagina.Items != null)
             {
                 <PageToolbar>
                     <Search>
@@ -65,33 +66,60 @@
                         </BlazoredTypeahead>
                     </Search>
                     <ChildContent>
+                        <SortSelector Sort="sort" OnChange="OnSortChanged" />
                         <FilterToggle Active="allowFiltering" OnToggle="CambiarModoFiltro" />
                     </ChildContent>
                 </PageToolbar>
 
                 <div class="tablacontent pt-grid">
-                    <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading=@isLoading AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+                    <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                                     Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                                    Data="@oRespuesta.List" Count="cantotal" TItem="CertifsemanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                                    Data="@pagina.Items" Count="pagina.Count" TItem="CertifsemanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
                         <Columns>
                             <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipoCert" Title="Tipo cert." Width="6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="TipoCert" Title="Tipo cert." OnChange="OnSortChanged" /></HeaderTemplate>
                                 <Template Context="data">
-                                    @data.TipoCert.ToUpper()
+                                    @data.TipoCert?.ToUpper()
                                 </Template>
                             </RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Centro.Nombre" Title="Nombre del centro" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Socio.Nombre" Title="Socio" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Tatpart" Title="Tatuaje" Width="5.3%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Hba" Title="HBA" Width="5.3%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NomDad" Title="Nombre" Width="8.6%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Apodacion" Title="Apodo" Width="8.6%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrTsan" Title="Tip/ADN" Width="5.3%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrInsd" Title="Nro Macho Dador" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosiOr" Title="Cant. de dosis" Width="6.6%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosi" Title="Cant. dosis restantes" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipEnv" Title="Tipo de Envase" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Variedad" Title="Variedad" Width="5.3%" />
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Centro.Nombre" Title="Nombre del centro" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Centro.Nombre" Title="Nombre del centro" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Socio.Nombre" Title="Socio" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Socio.Nombre" Title="Socio" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Tatpart" Title="Tatuaje" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Tatpart" Title="Tatuaje" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Hba" Title="HBA" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Hba" Title="HBA" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NomDad" Title="Nombre" Width="8.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NomDad" Title="Nombre" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Apodacion" Title="Apodo" Width="8.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Apodacion" Title="Apodo" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrTsan" Title="Tip/ADN" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrTsan" Title="Tip/ADN" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrInsd" Title="Nro Macho Dador" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrInsd" Title="Nro Macho Dador" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosiOr" Title="Cant. de dosis" Width="6.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrDosiOr" Title="Cant. de dosis" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosi" Title="Cant. dosis restantes" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrDosi" Title="Cant. dosis restantes" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipEnv" Title="Tipo de Envase" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="TipEnv" Title="Tipo de Envase" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Variedad" Title="Variedad" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Variedad" Title="Variedad" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
                             <RadzenDataGridColumn TItem="CertifsemanDTO" Property="FchUsu" Title="Fecha de Creación" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="FchUsu" Title="Fecha de Creación" OnChange="OnSortChanged" /></HeaderTemplate>
                                 <Template Context="data">
                                     @(data.FchUsu.HasValue ? data.FchUsu.Value.ToString("dd/MM/yyyy") : "-")
                                 </Template>
@@ -125,26 +153,53 @@
                 <FilterToggle Active="allowFiltering" OnToggle="CambiarModoFiltro" />
             </PageHeader>
 
-            @if (oRespuesta.List != null)
+            @if (certificadosSocio != null)
             {
+                <PageToolbar>
+                    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+                </PageToolbar>
+
                 <div class="tablacontent pt-grid">
-                    <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading=@isLoading AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+                    <RadzenDataGrid AllowFiltering="allowFiltering" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                                     PageSizeOptions="@(new[] { 15, 30, 50, 100 })"
                                     Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                                    Data="@oRespuesta.List" TItem="CertifsemanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                                    Data="@certificadosSocio" TItem="CertifsemanDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
                         <Columns>
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipoCert" Title="Tipo cert." Width="6%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Centro.Nombre" Title="Nombre del centro" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Tatpart" Title="Tatuaje" Width="5.3%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Hba" Title="HBA" Width="5.3%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NomDad" Title="Nombre" Width="8.6%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrTsan" Title="Tip/ADN" Width="5.3%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrInsd" Title="Nro Macho Dador" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosiOr" Title="Cant. de dosis" Width="6.6%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosi" Title="Cant. dosis restantes" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipEnv" Title="Tipo de Envase" Width="7.34%" />
-                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Variedad" Title="Variedad" Width="5.3%" />
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipoCert" Title="Tipo cert." Width="6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="TipoCert" Title="Tipo cert." OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Centro.Nombre" Title="Nombre del centro" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Centro.Nombre" Title="Nombre del centro" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Tatpart" Title="Tatuaje" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Tatpart" Title="Tatuaje" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Hba" Title="HBA" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Hba" Title="HBA" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NomDad" Title="Nombre" Width="8.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NomDad" Title="Nombre" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrTsan" Title="Tip/ADN" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrTsan" Title="Tip/ADN" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrInsd" Title="Nro Macho Dador" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrInsd" Title="Nro Macho Dador" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosiOr" Title="Cant. de dosis" Width="6.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrDosiOr" Title="Cant. de dosis" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="NrDosi" Title="Cant. dosis restantes" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrDosi" Title="Cant. dosis restantes" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="TipEnv" Title="Tipo de Envase" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="TipEnv" Title="Tipo de Envase" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="CertifsemanDTO" Property="Variedad" Title="Variedad" Width="5.3%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Variedad" Title="Variedad" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
                             <RadzenDataGridColumn TItem="CertifsemanDTO" Property="FchUsu" Title="Fecha de Creación" Width="7.34%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="FchUsu" Title="Fecha de Creación" OnChange="OnSortChanged" /></HeaderTemplate>
                                 <Template Context="data">
                                     @(data.FchUsu.HasValue ? data.FchUsu.Value.ToString("dd/MM/yyyy") : "-")
                                 </Template>
@@ -165,33 +220,139 @@
     [CascadingParameter] public IModalService Modal { get; set; } = default!;
     public RadzenDataGrid<CertifsemanDTO>? grid;
     int currentPage;
-    int cantotal;
     SocioDTO? socioSeleccionado;
     List<SocioDTO> socios = new();
-    bool isLoading = false;
     public bool allowFiltering = false;
-    public Respuesta<List<CertifsemanDTO>> oRespuesta = new Respuesta<List<CertifsemanDTO>>();
+    bool esSocio;
+
+    // Grilla de administradores: paginada, deduplicada y ordenada en el servidor (SearchPaged).
+    readonly PagedGridLoader<CertifsemanDTO> pagina = new();
+
+    // Vista de socio: todos sus certificados, ordenados en memoria.
+    List<CertifsemanDTO>? certificadosSocio;
+    List<CertifsemanDTO> todosSocio = new();
+
+    // Orden inicial: administradores, el último certificado creado primero; socio, primero los que
+    // tienen dosis restantes. Los campos coinciden con la Property de cada columna y con
+    // CertifsemanRepositorio.SortKeys.
+    ListSort sort = CrearOrden(esSocio: false);
+
+    const string OrdenStock = "Stock";
+
+    static ListSort CrearOrden(bool esSocio)
+    {
+        var campos = new List<SortField>();
+        if (esSocio)
+        {
+            campos.Add(new(OrdenStock, "Dosis disponibles", SortValueKind.Number, "Sin dosis primero", "Con dosis primero"));
+        }
+
+        campos.Add(new("FchUsu", "Fecha de creación", SortValueKind.Date));
+        campos.Add(new("TipoCert", "Tipo de certificado", SortValueKind.Text));
+        campos.Add(new("Centro.Nombre", "Centro", SortValueKind.Text));
+        if (!esSocio)
+        {
+            campos.Add(new("Socio.Nombre", "Socio", SortValueKind.Text));
+        }
+
+        campos.Add(new("Tatpart", "Tatuaje", SortValueKind.Text));
+        campos.Add(new("Hba", "HBA", SortValueKind.Text));
+        campos.Add(new("NomDad", "Nombre", SortValueKind.Text));
+        if (!esSocio)
+        {
+            campos.Add(new("Apodacion", "Apodo", SortValueKind.Text));
+        }
+
+        campos.AddRange(new SortField[]
+        {
+            new("NrTsan", "Tip/ADN", SortValueKind.Text),
+            new("NrInsd", "Nro macho dador", SortValueKind.Text),
+            new("NrDosiOr", "Cant. de dosis", SortValueKind.Number),
+            new("NrDosi", "Cant. dosis restantes", SortValueKind.Number),
+            new("TipEnv", "Tipo de envase", SortValueKind.Text),
+            new("Variedad", "Variedad", SortValueKind.Text),
+        });
+
+        return new ListSort(campos, defaultKey: esSocio ? OrdenStock : "FchUsu", defaultDescending: true);
+    }
+
+    // Mismas claves que CertifsemanRepositorio.SortKeys, para la vista de socio (ordenada en el cliente).
+    static readonly IReadOnlyDictionary<string, Func<CertifsemanDTO, object?>> ClavesOrden =
+        new Dictionary<string, Func<CertifsemanDTO, object?>>
+        {
+            ["FchUsu"] = x => x.FchUsu,
+            ["TipoCert"] = x => x.TipoCert,
+            ["Centro.Nombre"] = x => x.Centro?.Nombre,
+            ["Tatpart"] = x => x.Tatpart,
+            ["Hba"] = x => OrdenNatural.Clave(x.Hba),
+            ["NomDad"] = x => x.NomDad,
+            ["NrTsan"] = x => OrdenNatural.Clave(x.NrTsan),
+            ["NrInsd"] = x => OrdenNatural.Clave(x.NrInsd),
+            ["NrDosiOr"] = x => OrdenNatural.Clave(x.NrDosiOr),
+            ["NrDosi"] = x => x.NrDosi,
+            ["TipEnv"] = x => x.TipEnv,
+            ["Variedad"] = x => x.Variedad,
+        };
 
     protected override async Task OnInitializedAsync()
     {
+        esSocio = await UserHasRole("Socio");
+        if (esSocio)
+        {
+            sort = CrearOrden(esSocio: true);
+        }
+
         await Get();
     }
 
     async Task Get()
     {
-        var esSocio = await UserHasRole("Socio");
-
         if (!esSocio)
         {
             var rta = await _socioServicio.LimitadosFiltrados(0, 0);
             socios = rta.List;
-            await CargarCertificadosAsync(0, 15, string.Empty);
+            await CargarPagina(0, 15, null);
         }
         else
         {
-            oRespuesta = await _certifsemanServicio.LimitadosFiltrados(0, 0, string.Empty);
-            oRespuesta.List = OrderCertificadosByStock(RemoveDuplicatesByBusinessKey(oRespuesta.List));
-            cantotal = oRespuesta.List.Count();
+            var respuesta = await _certifsemanServicio.LimitadosFiltrados(0, 0, string.Empty);
+            todosSocio = RemoveDuplicatesByBusinessKey(respuesta.List);
+            certificadosSocio = OrdenarCertificadosSocio();
+        }
+    }
+
+    List<CertifsemanDTO> OrdenarCertificadosSocio()
+        => sort.IsSortedBy(OrdenStock)
+            ? OrderCertificadosByStock(todosSocio, sort.Descending)
+            : sort.ApplyTo(todosSocio, ClavesOrden, x => x.Id);
+
+    async Task OnSortChanged()
+    {
+        if (esSocio)
+        {
+            certificadosSocio = OrdenarCertificadosSocio();
+            if (grid != null)
+            {
+                await grid.FirstPage();
+            }
+
+            StateHasChanged();
+            return;
+        }
+
+        await PagedGridLoader<CertifsemanDTO>.ReloadFromStartAsync(grid);
+    }
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
+    {
+        if (esSocio)
+        {
+            await Get();
+        }
+        else if (grid != null)
+        {
+            await grid.Reload();
         }
     }
 
@@ -217,22 +378,19 @@
         return uniqueItems;
     }
 
-    private static List<CertifsemanDTO> OrderCertificadosByCreation(IEnumerable<CertifsemanDTO>? items)
-        => (items ?? Enumerable.Empty<CertifsemanDTO>())
-            .OrderByDescending(x => x.FchUsu.HasValue)
-            .ThenByDescending(x => x.FchUsu)
-            .ThenByDescending(x => x.Id)
-            .ToList();
-
     // Vista del socio: primero los certificados con dosis restantes, así no tiene que
-    // recorrer todas las hojas para encontrar dónde queda semen.
-    private static List<CertifsemanDTO> OrderCertificadosByStock(IEnumerable<CertifsemanDTO>? items)
+    // recorrer todas las hojas para encontrar dónde queda semen ("Sin dosis primero" lo invierte;
+    // dentro de cada grupo, siempre el más reciente primero).
+    private static List<CertifsemanDTO> OrderCertificadosByStock(IEnumerable<CertifsemanDTO>? items, bool conDosisPrimero = true)
     {
         var lista = (items ?? Enumerable.Empty<CertifsemanDTO>()).ToList();
         var fechaOrden = FechasDeOrden(lista);
 
-        return lista
-            .OrderByDescending(x => x.NrDosi > 0)
+        var porStock = conDosisPrimero
+            ? lista.OrderByDescending(x => x.NrDosi > 0)
+            : lista.OrderBy(x => x.NrDosi > 0);
+
+        return porStock
             .ThenByDescending(x => fechaOrden[x.Id])
             .ThenByDescending(x => x.Id)
             .ToList();
@@ -278,8 +436,6 @@
         await grid.Reload();
         if (response)
         {
-            oRespuesta.List.Remove(oRespuesta.List.Where(x => x.Id == id).FirstOrDefault());
-
             if (currentPage >= grid.Count / grid.PageSize && grid.Count != 0)
             {
                 await grid.GoToPage(currentPage - 1);
@@ -333,17 +489,7 @@
                 }
                 else
                 {
-                    if (socioSeleccionado == null)
-                    {
-                        await Get();
-                        await grid.Reload();
-                        await grid.GoToPage(currentPage);
-                    }
-                    else
-                    {
-                        await CargarCertificadosAsync(0, 15, BuildSocioFilter());
-                        await grid.Reload();
-                    }
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -367,37 +513,20 @@
             }
             else
             {
-                if (socioSeleccionado == null)
-                {
-                    await RecargarDatos();
-                    await grid.GoToPage(currentPage);
-                }
-                else
-                {
-                    await CargarCertificadosAsync(0, 15, BuildSocioFilter());
-                    await grid.Reload();
-                }
+                await Refrescar();
             }
         }
     }
 
-    async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
+    // Grilla de administradores: el filtro de socio buscado se suma a los filtros de columna.
+    Task LoadData(LoadDataArgs args)
+        => CargarPagina(args.Skip ?? 0, args.Top ?? 15, CombineFilters(args.Filter, BuildSocioFilter()));
 
-        var skip = args.Skip ?? 0;
-        var take = args.Top ?? 15;
-        var filtro = CombineFilters(args.Filter, BuildSocioFilter());
-
-        try
-        {
-            await CargarCertificadosAsync(skip, take, filtro);
-        }
-        finally
-        {
-            isLoading = false;
-        }
-    }
+    Task CargarPagina(int skip, int top, string? filtro)
+        => pagina.LoadAsync(
+            () => _certifsemanServicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar los certificados. {mensaje}", SweetAlertIcon.Error));
 
     public async Task PaginaReporte()
     {
@@ -433,38 +562,6 @@
                                 () => InvokeAsync(StateHasChanged),
                                 nameof(OnSocioSeleccionadoChanged));
         return Task.CompletedTask;
-    }
-
-    public async Task RecargarDatos()
-    {
-        isLoading = true;
-
-        try
-        {
-            await CargarCertificadosAsync(0, 15, BuildSocioFilter());
-        }
-        finally
-        {
-            isLoading = false;
-        }
-
-        await grid.Reload();
-    }
-
-    private async Task CargarCertificadosAsync(int skip, int take, string? filtro)
-    {
-        oRespuesta = await _certifsemanServicio.LimitadosFiltrados(skip, take, filtro ?? string.Empty);
-        oRespuesta.List = OrderCertificadosByCreation(RemoveDuplicatesByBusinessKey(oRespuesta.List));
-
-        if (string.IsNullOrWhiteSpace(filtro))
-        {
-            var rt = await _certifsemanServicio.CantidadTotal();
-            cantotal = rt.List;
-            return;
-        }
-
-        var filteredResponse = await _certifsemanServicio.LimitadosFiltrados(0, 0, filtro);
-        cantotal = RemoveDuplicatesByBusinessKey(filteredResponse.List).Count;
     }
 
     private string BuildSocioFilter()

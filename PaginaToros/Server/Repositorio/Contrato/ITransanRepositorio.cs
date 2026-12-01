@@ -10,6 +10,7 @@ namespace PaginaToros.Server.Repositorio.Contrato
         Task<List<Transan>> Lista(int page, int count);
         Task<Transan> Obtener(Expression<Func<Transan, bool>> filtro = null);
         Task<List<Transan>> LimitadosFiltrados(int skip, int take, string filtro = null);
+        Task<(List<Transan> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending);
         Task<bool> Eliminar(Transan entidad);
         Task<Transan> Crear(Transan entidad);
         Task<bool> Editar(Transan entidad);

@@ -11,6 +11,7 @@ namespace PaginaToros.Server.Repositorio.Contrato
         Task<Desepla1> Obtener(Expression<Func<Desepla1, bool>> filtro = null);
         Task<List<Desepla1>> LimitadosFiltrados(int skip, int take, string filtro = null);
         Task<List<Desepla1>> LimitadosFiltradosNoInclude(int skip, int take, string filtro = null);
+        Task<(List<Desepla1> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending);
         Task<bool> Eliminar(Desepla1 entidad);
         Task<Desepla1> Crear(Desepla1 entidad);
         Task<bool> Editar(Desepla1 entidad);

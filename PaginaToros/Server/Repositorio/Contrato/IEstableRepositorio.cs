@@ -11,6 +11,7 @@ namespace PaginaToros.Server.Repositorio.Contrato
         Task<Estable> Obtener(Expression<Func<Estable, bool>> filtro = null);
         Task<List<Estable>> LimitadosFiltrados(int skip, int take, string filtro = null);
         Task<List<Estable>> LimitadosFiltradosNoInclude(int skip, int take, string filtro = null);
+        Task<(List<Estable> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending);
         Task<bool> Eliminar(Estable entidad);
         Task<Estable> Crear(Estable entidad);
         Task<bool> Editar(Estable entidad);

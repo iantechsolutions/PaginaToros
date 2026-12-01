@@ -157,6 +157,9 @@
                                  IsLoading="@searchLoading"
                                  Placeholder="Buscar por nombre, apellido, razón social, mail o código" />
                 </Search>
+                <ChildContent>
+                    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+                </ChildContent>
             </PageToolbar>
 
             <div class="socios-card tablacontent">
@@ -166,11 +169,10 @@
                                 Data="@items"
                                 Count="@cantidad"
                                 LoadData="LoadData"
-                                Sort="OnSortChanged"
                                 IsLoading="@isLoading"
                                 AllowFiltering="false"
                                 AllowColumnResize="true"
-                                AllowSorting="true"
+                                AllowSorting="false"
                                 AllowPaging="true"
                                 ShowPagingSummary="true"
                                 PageSize="15"
@@ -184,12 +186,16 @@
                     </EmptyTemplate>
                     <Columns>
                         <RadzenDataGridColumn TItem="SocioDTO" Property="Codpos2" Title="Nro Socio" Width="6%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Codpos2" Title="Nro Socio" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @data.CodigoVisible()
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Placod" Title="Plantel" Width="6.5%" />
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Placod" Title="Plantel" Width="6.5%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Placod" Title="Plantel" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="SocioDTO" Property="Criador" Title="Activo?" Width="6.5%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Criador" Title="Activo?" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @if (EsActivo(data))
                                 {
@@ -201,14 +207,29 @@
                                 }
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Nombre" Title="Nombre" Width="12%" />
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Direcc1" Title="Domicilio" Width="9%" />
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Locali1" Title="Localidad" Width="8.5%" />
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Codpos1" Title="Cod. Postal" Width="6.5%" />
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Provincia.Nombre" Title="Provincia" Width="8%" />
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Telefo1" Title="Telefono" Width="7.5%" />
-                        <RadzenDataGridColumn TItem="SocioDTO" Property="Mail" Title="Mail" Width="10%" />
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Nombre" Title="Nombre" Width="12%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Nombre" Title="Nombre" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Direcc1" Title="Domicilio" Width="9%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Direcc1" Title="Domicilio" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Locali1" Title="Localidad" Width="8.5%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Locali1" Title="Localidad" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Codpos1" Title="Cod. Postal" Width="6.5%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Codpos1" Title="Cod. Postal" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Provincia.Nombre" Title="Provincia" Width="8%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Provincia.Nombre" Title="Provincia" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Telefo1" Title="Telefono" Width="7.5%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Telefo1" Title="Telefono" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SocioDTO" Property="Mail" Title="Mail" Width="10%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Mail" Title="Mail" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="SocioDTO" Property="Fecing" Title="Fecha de Creacion" Width="7.5%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Fecing" Title="Fecha de Creacion" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @if (data.Fecing.HasValue)
                                 {
@@ -264,6 +285,27 @@
 
     private bool CanUseAdminControls => canUseAdminControls;
 
+    // Orden inicial: fecha de creación, más recientes primero (el servidor deja siempre los activos
+    // antes, salvo al ordenar por "Activo"). Los campos coinciden con la Property de cada columna y
+    // con SocioRepositorio.SortableFields.
+    private readonly ListSort sort = new(
+        new[]
+        {
+            new SortField("Fecing", "Fecha de creación", SortValueKind.Date),
+            new SortField("Codpos2", "Nro socio", SortValueKind.Number),
+            new SortField("Placod", "Plantel", SortValueKind.Text),
+            new SortField("Criador", "Activo", SortValueKind.Text, "Inactivos primero", "Activos primero", FirstDescending: true),
+            new SortField("Nombre", "Nombre", SortValueKind.Text),
+            new SortField("Direcc1", "Domicilio", SortValueKind.Text),
+            new SortField("Locali1", "Localidad", SortValueKind.Text),
+            new SortField("Codpos1", "Cód. postal", SortValueKind.Text),
+            new SortField("Provincia.Nombre", "Provincia", SortValueKind.Text),
+            new SortField("Telefo1", "Teléfono", SortValueKind.Text),
+            new SortField("Mail", "Mail", SortValueKind.Text),
+        },
+        defaultKey: "Fecing",
+        defaultDescending: true);
+
     protected override async Task OnParametersSetAsync()
     {
         canUseAdminControls = await UserHasAnyRoleAsync("ADMINISTRADOR", "USUARIOMAESTRO");
@@ -290,13 +332,12 @@
         {
             currentPage = grid?.CurrentPage ?? 0;
 
-            var sort = args.Sorts?.FirstOrDefault();
             var response = await _socioServicio.SearchPaged(
                 args.Skip ?? 0,
                 args.Top ?? 15,
                 searchText,
-                sort?.Property,
-                sort?.SortOrder == SortOrder.Descending);
+                sort.Key,
+                sort.Descending);
 
             if (requestId != loadRequestVersion)
             {
@@ -329,14 +370,8 @@
         }
     }
 
-    private async Task OnSortChanged(DataGridColumnSortEventArgs<SocioDTO> args)
-    {
-        // Radzen conserva la pagina actual al reordenar: volvemos al principio del listado.
-        if (grid != null && grid.CurrentPage > 0)
-        {
-            await grid.FirstPage(true);
-        }
-    }
+    // Al cambiar el orden se vuelve a la primera página.
+    private Task OnSortChanged() => ReloadGridFromStartAsync();
 
     private static bool EsActivo(SocioDTO socio)
         => string.Equals(socio.Criador?.Trim(), "S", StringComparison.OrdinalIgnoreCase);

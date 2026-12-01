@@ -127,6 +127,42 @@ namespace PaginaToros.Server.Controllers
             }
         }
 
+        /// <summary>
+        /// Listado paginado con total y orden aplicado a todo el conjunto filtrado. sortBy admite
+        /// solo los campos de FutcontrolRepositorio.Orden; cualquier otro usa el orden por defecto.
+        /// Un socio queda acotado a su razón social activa (vendedor o comprador).
+        /// </summary>
+        [HttpGet]
+        [Route("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var accessContext = await _userSocioContextService.ResolveAsync(User);
+                if (RequiresActiveSocioScope(accessContext) && string.IsNullOrWhiteSpace(accessContext.ActiveSocioCode))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<PagedResponse<FutcontrolDTO>>());
+                }
+
+                var effectiveExpression = RequiresActiveSocioScope(accessContext)
+                    ? AppendFilter(expression, BuildActiveSocioFilter(accessContext.ActiveSocioCode!))
+                    : expression;
+
+                var (items, totalCount) = await _futcontrolRepositorio.SearchPagedAsync(skip, take, effectiveExpression, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<FutcontrolDTO>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<FutcontrolDTO> { Items = _mapper.Map<List<FutcontrolDTO>>(items), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<FutcontrolDTO>> { Exito = 0, Mensaje = ex.Message });
+            }
+        }
+
         [HttpDelete]
         [Route("Eliminar/{id:int}")]
         public async Task<IActionResult> Eliminar(int id)

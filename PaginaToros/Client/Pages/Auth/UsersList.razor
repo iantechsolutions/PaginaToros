@@ -96,6 +96,9 @@
                                  IsLoading="@searchLoading"
                                  Placeholder="Buscar por nombre, apellido, mail o socio" />
                 </Search>
+                <ChildContent>
+                    <SortSelector Sort="sort" OnChange="ReloadGridFromStartAsync" />
+                </ChildContent>
             </PageToolbar>
 
             <div class="tablacontent pt-grid">
@@ -105,7 +108,7 @@
                                 LoadData="@LoadUsers"
                                 @ref="grid"
                                 AllowFiltering="false"
-                                AllowSorting="true"
+                                AllowSorting="false"
                                 AllowColumnResize="true"
                                 AllowAlternatingRows="true"
                                 AllowPaging="true"
@@ -113,18 +116,38 @@
                                 ShowPagingSummary="true"
                                 ColumnWidth="3.33%">
                     <Columns>
-                        <RadzenDataGridColumn TItem="User" Property="Names" Title="Nombre/s" Width="15%" />
-                        <RadzenDataGridColumn TItem="User" Property="LastNames" Title="Apellido/s" Width="15%" />
-                        <RadzenDataGridColumn TItem="User" Property="Dni" Title="DNI" Width="12%" />
-                        <RadzenDataGridColumn TItem="User" Property="Phone" Title="Número" Width="12%" />
+                        <RadzenDataGridColumn TItem="User" Property="Names" Title="Nombre/s" Width="15%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Names" Title="Nombre/s" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="User" Property="LastNames" Title="Apellido/s" Width="15%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="LastNames" Title="Apellido/s" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="User" Property="Dni" Title="DNI" Width="12%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Dni" Title="DNI" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="User" Property="Phone" Title="Número" Width="12%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Phone" Title="Número" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="User" Title="Socio asociado" Width="16%" Sortable="false">
                             <Template Context="data">
                                 @GetSocioDisplay(data)
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="User" Property="Rol" Title="Rol" Width="12%" />
-                        <RadzenDataGridColumn TItem="User" Property="Status" Title="Estado" Width="12%" />
-                        <RadzenDataGridColumn TItem="User" Property="Email" Title="Email" Width="20%" />
+                        <RadzenDataGridColumn TItem="User" Property="Rol" Title="Rol" Width="12%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Rol" Title="Rol" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="User" Property="Status" Title="Estado" Width="12%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Status" Title="Estado" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="User" Property="Email" Title="Email" Width="20%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Email" Title="Email" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="User" Property="Created" Title="Fecha de alta" Width="10%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Created" Title="Fecha de alta" OnChange="ReloadGridFromStartAsync" /></HeaderTemplate>
+                            <Template Context="data">
+                                @(data.Created == default ? string.Empty : DateTime.SpecifyKind(data.Created, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy"))
+                            </Template>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="User" Title="" Width="7%">
                             <Template Context="data">
                                 <button class="btn" title="Eliminar" @onclick="@(()=>uriHelper.NavigateTo($"/EliminarUsuario/{data.Id}"))">
@@ -166,6 +189,23 @@
     private bool searchLoading;
     private string searchText = string.Empty;
     private int loadRequestVersion;
+
+    // Orden inicial: el último usuario dado de alta primero. Los campos coinciden con la Property de
+    // cada columna y con AccountController.UsersOrder.
+    private readonly ListSort sort = new(
+        new[]
+        {
+            new SortField("Created", "Fecha de alta", SortValueKind.Date),
+            new SortField("Names", "Nombre", SortValueKind.Text),
+            new SortField("LastNames", "Apellido", SortValueKind.Text),
+            new SortField("Dni", "DNI", SortValueKind.Number),
+            new SortField("Phone", "Número", SortValueKind.Text),
+            new SortField("Rol", "Rol", SortValueKind.Text),
+            new SortField("Status", "Estado", SortValueKind.Text),
+            new SortField("Email", "Email", SortValueKind.Text),
+        },
+        defaultKey: "Created",
+        defaultDescending: true);
 
     protected override async Task OnInitializedAsync()
     {
@@ -242,6 +282,8 @@
         {
             url.Append($"&searchText={Uri.EscapeDataString(searchText)}");
         }
+
+        url.Append($"&sortBy={Uri.EscapeDataString(sort.Key)}&sortDescending={(sort.Descending ? "true" : "false")}");
 
         var resp = await http.GetAsync(url.ToString());
         var payload = await resp.Content.ReadAsStringAsync();

@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
@@ -46,6 +47,28 @@ namespace PaginaToros.Server.Repositorio.Implementacion
                 throw;
             }
         }
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/CentrosIa/Centros.razor. FCH_USU no se completa al dar de alta un centro,
+        // así que por defecto va el último cargado (id).
+        public const string SortOrdenCarga = "Id";
+
+        public static readonly SortMap<Centrosium> Orden = new SortMap<Centrosium>(x => x.Id, SortOrdenCarga, defaultDescending: true)
+            .AddId(SortOrdenCarga)
+            .AddNumericText(nameof(Centrosium.Nrocen), x => x.Nrocen)
+            .Add(nameof(Centrosium.Nombre), x => x.Nombre)
+            .AddNumericText(nameof(Centrosium.NroCSayg), x => x.NroCSayg);
+
+        public Task<(List<Centrosium> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+        {
+            IQueryable<Centrosium> query = _dbContext.Centrosia.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            return query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
+        }
+
         public async Task<List<Centrosium>> LimitadosFiltrados(int skip, int take, string filtro = null)
         {
             try

@@ -101,6 +101,86 @@ namespace PaginaToros.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, _ResponseDTO);
             }
         }
+        /// <summary>
+        /// Listado paginado con total y orden aplicado a todo el conjunto filtrado. sortBy admite
+        /// solo los campos de TranssbRepositorio.Orden; cualquier otro usa el orden por defecto.
+        /// Un socio queda acotado a su razón social activa. Cada fila trae los datos del toro
+        /// vendido (Toro: Hba, Tatpart, ToroNombre), igual que LimitadosFiltrados.
+        /// </summary>
+        [HttpGet]
+        [Route("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var accessContext = await _userSocioContextService.ResolveAsync(User);
+                if (RequiresActiveSocioScope(accessContext) && string.IsNullOrWhiteSpace(accessContext.ActiveSocioCode))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<PagedResponse<object>>());
+                }
+
+                var effectiveExpression = RequiresActiveSocioScope(accessContext)
+                    ? AppendFilter(expression, BuildActiveSocioFilter(accessContext.ActiveSocioCode!))
+                    : expression;
+
+                var (transfers, totalCount) = await _transsbRepositorio.SearchPagedAsync(skip, take, effectiveExpression, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<object>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<object> { Items = await BuildRowsWithToroAsync(transfers), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<object>> { Exito = 0, Mensaje = ex.Message });
+            }
+        }
+
+        // Cada transferencia como TranssbDTO más "Toro" (HBA, tatuaje y nombre del toro vendido).
+        private async Task<List<object>> BuildRowsWithToroAsync(List<Transsb> transfers)
+        {
+            var toroIds = transfers
+                .Where(t => t.Torovendido.HasValue)
+                .Select(t => t.Torovendido!.Value)
+                .Distinct()
+                .ToList();
+
+            var toroExtras = await _db.Torosunis
+                .AsNoTracking()
+                .Where(t => toroIds.Contains(t.Id))
+                .ToDictionaryAsync(
+                    t => t.Id,
+                    t => new
+                    {
+                        Hba = t.Hba,
+                        Tatpart = t.Tatpart,
+                        ToroNombre = t.NomDad
+                    });
+
+            var resultList = new List<object>(transfers.Count);
+            var dtoProps = typeof(TranssbDTO).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+            foreach (var t in transfers)
+            {
+                var dto = _mapper.Map<TranssbDTO>(t);
+
+                var expando = new ExpandoObject() as IDictionary<string, object?>;
+                foreach (var p in dtoProps)
+                    expando[p.Name] = p.GetValue(dto);
+
+                if (t.Torovendido.HasValue && toroExtras.TryGetValue(t.Torovendido.Value, out var te))
+                    expando["Toro"] = te;
+                else
+                    expando["Toro"] = null;
+
+                resultList.Add(expando!);
+            }
+
+            return resultList;
+        }
+
         [HttpGet]
         [Route("LimitadosFiltrados")]
         public async Task<IActionResult> LimitadosFiltrados(int skip, int take, string? expression = null)
@@ -118,44 +198,7 @@ namespace PaginaToros.Server.Controllers
                     : expression;
                 var transfers = await _transsbRepositorio.LimitadosFiltrados(skip, take, effectiveExpression);
 
-                var toroIds = transfers
-                    .Where(t => t.Torovendido.HasValue)
-                    .Select(t => t.Torovendido!.Value)
-                    .Distinct()
-                    .ToList();
-
-                var toroExtras = await _db.Torosunis
-                    .AsNoTracking()
-                    .Where(t => toroIds.Contains(t.Id))
-                    .ToDictionaryAsync(
-                        t => t.Id,
-                        t => new
-                        {
-                            Hba = t.Hba,
-                            Tatpart = t.Tatpart,
-                            ToroNombre = t.NomDad
-                        });
-
-
-                var resultList = new List<object>(transfers.Count);
-                var dtoProps = typeof(TranssbDTO).GetProperties(BindingFlags.Public | BindingFlags.Instance);
-
-                foreach (var t in transfers)
-                {
-                    var dto = _mapper.Map<TranssbDTO>(t);
-
-                    var expando = new ExpandoObject() as IDictionary<string, object?>;
-                    foreach (var p in dtoProps)
-                        expando[p.Name] = p.GetValue(dto);
-
-                    if (t.Torovendido.HasValue && toroExtras.TryGetValue(t.Torovendido.Value, out var te))
-                        expando["Toro"] = te;
-                    else
-                        expando["Toro"] = null;
-
-                    resultList.Add(expando!);
-                }
-
+                var resultList = await BuildRowsWithToroAsync(transfers);
 
                 return Ok(new
                 {

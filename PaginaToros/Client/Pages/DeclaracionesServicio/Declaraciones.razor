@@ -41,7 +41,7 @@
     <Authorized>
         <section class="pt-page">
             <PageHeader Title="Declaraciones de servicio">
-                @if (oRespuesta.List != null)
+                @if (pagina.Items != null)
                 {
                     <FilterToggle Active="allowFiltering" OnToggle="CambiarModoFiltro" />
                 }
@@ -62,12 +62,23 @@
                 </button>
             </PageHeader>
 
-            @if (oRespuesta.List != null)
+            @if (pagina.Items != null)
             {
+                <PageToolbar>
+                    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+                </PageToolbar>
+
+                @if (!string.IsNullOrWhiteSpace(loadError))
+                {
+                    <div class="alert alert-danger" role="alert">
+                        @loadError
+                    </div>
+                }
+
                 <div class="pt-grid">
                     <RadzenDataGrid class="tablacontent"
                                     AllowFiltering="allowFiltering"
-                                    IsLoading="@isLoading"
+                                    IsLoading="pagina.IsLoading"
                                     LoadData="LoadData"
                                     AllowColumnResize="true"
                                     AllowAllowAlternatingRows="true"
@@ -79,21 +90,30 @@
                                     ShowPagingSummary="true"
                                     FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                     @ref="grid"
-                                    Count="@cantidad"
-                                    Data="@oRespuesta.List"
+                                    Count="pagina.Count"
+                                    Data="@pagina.Items"
                                     TItem="Desepla1DTO"
                                     ColumnWidth="3.33%"
                                     LogicalFilterOperator="LogicalFilterOperator.Or"
                                     PagerHorizontalAlign="HorizontalAlign.Center">
 
                         <Columns>
-                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Nrodec" Title="Nro de declaracion" Width="6.6%" />
-                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="NrFolio" Title="Nro de folio" Width="3.33%" />
-                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Nroplan" Title="Nro de plantel" Width="3.33%" />
+                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Nrodec" Title="Nro de declaracion" Width="6.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Nrodec" Title="Nro de declaracion" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="NrFolio" Title="Nro de folio" Width="3.33%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="NrFolio" Title="Nro de folio" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Nroplan" Title="Nro de plantel" Width="3.33%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Nroplan" Title="Nro de plantel" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
 
-                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Socio.Nombre" Title="Socio" Width="7.34%" Visible="@(!esSocio)" />
+                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Socio.Nombre" Title="Socio" Width="7.34%" Visible="@(!esSocio)">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Socio.Nombre" Title="Socio" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
 
                             <RadzenDataGridColumn TItem="Desepla1DTO" Property="Desde" Title="Desde" Width="4.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Desde" Title="Desde" OnChange="OnSortChanged" /></HeaderTemplate>
                                 <Template Context="data">
                                     @if (data.Desde.HasValue)
                                     {
@@ -103,6 +123,7 @@
                             </RadzenDataGridColumn>
 
                             <RadzenDataGridColumn TItem="Desepla1DTO" Property="Hasta" Title="Hasta" Width="4.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Hasta" Title="Hasta" OnChange="OnSortChanged" /></HeaderTemplate>
                                 <Template Context="data">
                                     @if (data.Hasta.HasValue)
                                     {
@@ -112,6 +133,7 @@
                             </RadzenDataGridColumn>
 
                             <RadzenDataGridColumn TItem="Desepla1DTO" Property="Fchrecepcion" Title="Fecha de recepcion" Width="4.6%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Fchrecepcion" Title="Fecha de recepcion" OnChange="OnSortChanged" /></HeaderTemplate>
                                 <Template Context="data">
                                     @if (data.Fchrecepcion.HasValue)
                                     {
@@ -120,7 +142,9 @@
                                 </Template>
                             </RadzenDataGridColumn>
 
-                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Tipse" Title="Tipo de servicio" Width="5%" />
+                            <RadzenDataGridColumn TItem="Desepla1DTO" Property="Tipse" Title="Tipo de servicio" Width="5%">
+                                <HeaderTemplate><SortableHeader Sort="sort" Field="Tipse" Title="Tipo de servicio" OnChange="OnSortChanged" /></HeaderTemplate>
+                            </RadzenDataGridColumn>
 
                             <RadzenDataGridColumn TItem="Desepla1DTO" Title="" Filterable="false" Width="3.33%">
                                 <Template Context="data">
@@ -155,40 +179,47 @@
 @code {
     [CascadingParameter] public IModalService Modal { get; set; } = default!;
     public RadzenDataGrid<Desepla1DTO>? grid;
-    List<SocioDTO> socios = new();
-    int cantidad;
-    int currentPage;
-    bool isLoading = false;
     bool isRepairingDates = false;
     string? loadError;
     public bool allowFiltering = false;
-    public Respuesta<List<Desepla1DTO>> oRespuesta = new Respuesta<List<Desepla1DTO>>();
     private const bool ShowRecalcularFechasButton = false;
 
+    // Paginado, filtrado y ordenado en el servidor (una fila por declaración); a un socio el
+    // servidor lo acota a su razón social.
+    readonly PagedGridLoader<Desepla1DTO> pagina = new();
+
     Boolean esSocio = true;
+
+    // Orden inicial: el de siempre (fecha de declaración, más recientes primero). Los campos
+    // coinciden con la Property de cada columna y con Desepla1Repositorio.Orden.
+    ListSort sort = CrearOrden(esSocio: true);
+
+    static ListSort CrearOrden(bool esSocio)
+    {
+        var campos = new List<SortField>
+        {
+            new("Fecdecl", "Fecha de declaración", SortValueKind.Date),
+            new("Desde", "Desde", SortValueKind.Date),
+            new("Hasta", "Hasta", SortValueKind.Date),
+            new("Fchrecepcion", "Fecha de recepción", SortValueKind.Date),
+            new("Nrodec", "Nro de declaración", SortValueKind.Number),
+            new("NrFolio", "Nro de folio", SortValueKind.Number),
+            new("Nroplan", "Nro de plantel", SortValueKind.Text),
+        };
+        if (!esSocio)
+        {
+            campos.Add(new("Socio.Nombre", "Socio", SortValueKind.Text));
+        }
+
+        campos.Add(new("Tipse", "Tipo de servicio", SortValueKind.Text));
+        return new ListSort(campos, defaultKey: "Fecdecl", defaultDescending: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
-        await Get();
-    }
-    async Task Get()
-    {
-        loadError = null;
-        try
-        {
-            esSocio = await UserHasRole("Socio");
-            await LoadPageAsync(0, 15, null);
-            NormalizeList();
-        }
-        catch (Exception ex)
-        {
-            loadError = $"No se pudo cargar el listado de declaraciones. {ex.Message}";
-            oRespuesta.List = new List<Desepla1DTO>();
-            cantidad = 0;
-        }
-        finally
-        {
-            await InvokeAsync(StateHasChanged);
-        }
+        esSocio = await UserHasRole("Socio");
+        sort = CrearOrden(esSocio);
+        await CargarPagina(0, 15, null);
     }
 
     private async Task<bool> UserHasRole(string role)
@@ -202,7 +233,23 @@
         allowFiltering = !allowFiltering;
     }
 
- 
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    Task CargarPagina(int skip, int top, string? filtro)
+    {
+        loadError = null;
+        return pagina.LoadAsync(
+            () => _desepla1Servicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje =>
+            {
+                loadError = $"No se pudo cargar el listado de declaraciones. {mensaje}";
+                return Task.CompletedTask;
+            });
+    }
+
+    Task OnSortChanged() => PagedGridLoader<Desepla1DTO>.ReloadFromStartAsync(grid);
+
     async Task add(int Id,bool esSocio)
     {
         nav.NavigateTo($"/declaraciones/{Id}");
@@ -236,12 +283,7 @@
                 return;
             }
 
-            await LoadPageAsync(0, 15, null);
-            NormalizeList();
-            if (grid != null)
-            {
-                await grid.FirstPage(true);
-            }
+            await PagedGridLoader<Desepla1DTO>.ReloadFromStartAsync(grid);
 
             await Swal.FireAsync("Listo", result.Mensaje ?? "Fechas recalculadas correctamente.", SweetAlertIcon.Success);
         }
@@ -255,55 +297,4 @@
             await InvokeAsync(StateHasChanged);
         }
     }
-
-    async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
-        loadError = null;
-        try
-        {
-            await LoadPageAsync(args.Skip ?? 0, args.Top ?? 15, args.Filter);
-            NormalizeList();
-        }
-        catch (Exception ex)
-        {
-            loadError = $"No se pudo cargar el listado de declaraciones. {ex.Message}";
-        }
-        finally
-        {
-            isLoading = false;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task LoadPageAsync(int skip, int take, string? filterExpression)
-    {
-        if (string.IsNullOrWhiteSpace(filterExpression))
-        {
-            var c = await _desepla1Servicio.CantidadTotal();
-            cantidad = c.List;
-            oRespuesta = await _desepla1Servicio.Lista(skip, take);
-            return;
-        }
-
-        oRespuesta = await _desepla1Servicio.LimitadosFiltrados(skip, take, filterExpression);
-        var filteredCount = await _desepla1Servicio.LimitadosFiltrados(0, 0, filterExpression);
-        cantidad = filteredCount.List?.GroupBy(x => x.Id).Select(g => g.First()).Count() ?? 0;
-    }
-
-    private void NormalizeList()
-    {
-        oRespuesta.List = oRespuesta.List?
-            .GroupBy(x => x.Id)
-            .Select(g => g.First())
-            .ToList();
-    }
-
-
-
-
-
-  
-
-
 }

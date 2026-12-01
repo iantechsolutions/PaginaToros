@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Shared.Helpers;
 using PaginaToros.Shared.Models;
 using PaginaToros.Shared.Models.Response;
 using System.Linq.Dynamic.Core;
@@ -146,6 +147,114 @@ namespace PaginaToros.Server.Repositorio.Implementacion
             {
                 throw;
             }
+        }
+
+        // Campos ordenables del listado (SearchPaged). Coinciden con la Property de las columnas de
+        // Client/Pages/Certificados/Certificados.razor. Los códigos guardados como texto se ordenan
+        // por valor cuando son números (OrdenNatural).
+        public const string SortFechaCreacion = "FchUsu";
+
+        public static readonly IReadOnlyDictionary<string, Func<Certifseman, object?>> SortKeys =
+            new Dictionary<string, Func<Certifseman, object?>>(StringComparer.Ordinal)
+            {
+                [SortFechaCreacion] = x => x.FchUsu,
+                [nameof(Certifseman.TipoCert)] = x => x.TipoCert,
+                ["Centro.Nombre"] = x => x.Centro?.Nombre,
+                ["Socio.Nombre"] = x => x.Socio?.Nombre,
+                [nameof(Certifseman.Tatpart)] = x => x.Tatpart,
+                [nameof(Certifseman.Hba)] = x => OrdenNatural.Clave(x.Hba),
+                [nameof(Certifseman.NomDad)] = x => x.NomDad,
+                [nameof(Certifseman.Apodacion)] = x => x.Apodacion,
+                [nameof(Certifseman.NrTsan)] = x => OrdenNatural.Clave(x.NrTsan),
+                [nameof(Certifseman.NrInsd)] = x => OrdenNatural.Clave(x.NrInsd),
+                [nameof(Certifseman.NrDosiOr)] = x => OrdenNatural.Clave(x.NrDosiOr),
+                [nameof(Certifseman.NrDosi)] = x => x.NrDosi,
+                [nameof(Certifseman.TipEnv)] = x => x.TipEnv,
+                [nameof(Certifseman.Variedad)] = x => x.Variedad,
+            };
+
+        /// <summary>
+        /// Página del listado de certificados con el total real. Los duplicados por clave de listado
+        /// (Nrocri + NroCert + Hba) se descartan sobre TODO el conjunto filtrado, en orden de creación
+        /// (se queda el más reciente, igual que antes), y recién después se ordena y pagina: así una
+        /// página no trae menos filas ni repite un certificado que ya apareció en otra.
+        /// El conjunto se trae proyectado a los campos de orden y clave; las filas completas (con socio
+        /// y centro) se cargan solo para la página.
+        /// </summary>
+        public async Task<(List<Certifseman> Items, int TotalCount)> SearchPagedAsync(
+            int skip,
+            int take,
+            string? filtro,
+            string? sortBy,
+            bool sortDescending)
+        {
+            if (take <= 0)
+            {
+                take = 15;
+            }
+
+            IQueryable<Certifseman> query = _dbContext.Certifsemen.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            var filas = await ApplyCreationOrder(query)
+                .Select(x => new Certifseman
+                {
+                    Id = x.Id,
+                    Nrocri = x.Nrocri,
+                    NroCert = x.NroCert,
+                    Hba = x.Hba,
+                    FchUsu = x.FchUsu,
+                    TipoCert = x.TipoCert,
+                    Tatpart = x.Tatpart,
+                    NomDad = x.NomDad,
+                    Apodacion = x.Apodacion,
+                    NrTsan = x.NrTsan,
+                    NrInsd = x.NrInsd,
+                    NrDosiOr = x.NrDosiOr,
+                    NrDosi = x.NrDosi,
+                    TipEnv = x.TipEnv,
+                    Variedad = x.Variedad,
+                    Centro = x.Centro != null ? new Centrosium { Nombre = x.Centro.Nombre } : null,
+                    Socio = x.Socio != null ? new Socio { Nombre = x.Socio.Nombre } : null,
+                })
+                .ToListAsync();
+
+            var unicos = RemoveDuplicatesByBusinessKey(filas);
+            var paginaIds = ApplySearchOrder(unicos, sortBy, sortDescending)
+                .Skip(Math.Max(0, skip))
+                .Take(take)
+                .Select(x => x.Id)
+                .ToList();
+
+            // Socio y Centro se relacionan por SCOD/NROCEN (texto, no únicos en la base): un mismo
+            // certificado puede volver repetido del join, así que se toma una fila por id.
+            var completos = (await _dbContext.Certifsemen
+                    .AsNoTracking()
+                    .Include(x => x.Socio)
+                    .Include(x => x.Centro)
+                    .Where(x => paginaIds.Contains(x.Id))
+                    .ToListAsync())
+                .GroupBy(x => x.Id)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var items = paginaIds.Where(completos.ContainsKey).Select(id => completos[id]).ToList();
+            return (items, unicos.Count);
+        }
+
+        /// <summary>
+        /// Orden del listado sobre certificados ya deduplicados. Sin campo válido se conserva el orden
+        /// de creación (FCH_USU más reciente primero, vacíos al final, empate por id). El resto sigue
+        /// las reglas de <see cref="InMemorySort"/>: vacíos al final y empates por id descendente.
+        /// </summary>
+        public static List<Certifseman> ApplySearchOrder(IEnumerable<Certifseman> items, string? sortBy, bool descending)
+        {
+            var field = sortBy?.Trim();
+            return field != null && SortKeys.TryGetValue(field, out var key)
+                ? InMemorySort.OrderNullsLast(items, key, descending, x => x.Id)
+                : InMemorySort.OrderNullsLast(items, SortKeys[SortFechaCreacion], descending: true, x => x.Id);
         }
 
         public async Task<bool> Eliminar(Certifseman entidad)

@@ -6,6 +6,7 @@
 @inject HttpClient http
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @using System.Net.Http.Json
+@using PaginaToros.Client.Servicios
 
 <style>
     .rz-cell-data,
@@ -38,12 +39,15 @@
             </button>
         </PageHeader>
 
+        <PageToolbar>
+            <SortSelector Sort="sort" OnChange="OnSortChanged" />
+        </PageToolbar>
 
-        @if (filas is not null)
+        @if (pagina.Items is not null)
         {
             <div class="tablacontent pt-grid">
                 <RadzenDataGrid AllowFiltering="allowFiltering"
-                                IsLoading="isLoading"
+                                IsLoading="pagina.IsLoading"
                                 AllowColumnResize="true"
                                 AllowAlternatingRows="true"
                                 FilterMode="FilterMode.Simple"
@@ -54,24 +58,43 @@
                                 ShowPagingSummary="true"
                                 FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                 @ref="grid"
-                                Count="cantidad"
+                                Count="pagina.Count"
                                 LoadData="LoadData"
-                                Data="@filas"
+                                Data="@pagina.Items"
                                 TItem="TranssbRowVM"
                                 ColumnWidth="3.33%"
                                 LogicalFilterOperator="LogicalFilterOperator.Or"
                                 PagerHorizontalAlign="HorizontalAlign.Center">
                     <Columns>
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroTrans" Title="Nro Certificado" Width="4.5%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroOrden" Title="Nro Orden" Width="12%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Vnom" Title="Socio Vendedor" Width="18%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Cnom" Title="Socio Comprador" Width="18%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroTrans" Title="Nro Certificado" Width="8%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="NroTrans" Title="Nro Certificado" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Fectrans" Title="Fecha de Transferencia" Width="9%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Fectrans" Title="Fecha de Transferencia" OnChange="OnSortChanged" /></HeaderTemplate>
+                            <Template Context="data">
+                                @if (data.Fectrans.HasValue)
+                                {
+                                    <a>@data.Fectrans.Value.ToString("dd/MM/yyyy")</a>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroOrden" Title="Nro Orden" Width="8%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="NroOrden" Title="Nro Orden" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Vnom" Title="Socio Vendedor" Width="13%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Vnom" Title="Socio Vendedor" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Cnom" Title="Socio Comprador" Width="13%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Cnom" Title="Socio Comprador" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
 
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroHba" Title="HBA" Width="14%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroTatuaje" Title="Tatuaje" Width="14%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroNombre" Title="Nombre Toro" Width="16%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroHba" Filterable="false" Title="HBA" Width="9%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroTatuaje" Filterable="false" Title="Tatuaje" Width="8%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroNombre" Filterable="false" Title="Nombre Toro" Width="12%" />
 
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Establecimiento.Nombre" Title="Establecimiento" Width="16%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Establecimiento.Nombre" Title="Establecimiento" Width="13%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Establecimiento.Nombre" Title="Establecimiento" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="TranssbRowVM" Filterable="false" Width="3.33%">
                             <Template Context="data">
                                 <button class="btn" title="Editar Certificado" @onclick="() => add(data.Id)"><FeatherEdit Size="16" Color="green" /></button>
@@ -105,12 +128,15 @@
             </button>
         </PageHeader>
 
+        <PageToolbar>
+            <SortSelector Sort="sort" OnChange="OnSortChanged" />
+        </PageToolbar>
 
-        @if (filas is not null)
+        @if (pagina.Items is not null)
         {
             <div class="tablacontent pt-grid">
                 <RadzenDataGrid AllowFiltering="allowFiltering"
-                                IsLoading="isLoading"
+                                IsLoading="pagina.IsLoading"
                                 AllowColumnResize="true"
                                 AllowAlternatingRows="true"
                                 FilterMode="FilterMode.Simple"
@@ -121,24 +147,44 @@
                                 ShowPagingSummary="true"
                                 FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                 @ref="grid"
-                                Count="cantidad"
-                                Data="@filas"
+                                Count="pagina.Count"
+                                LoadData="LoadData"
+                                Data="@pagina.Items"
                                 TItem="TranssbRowVM"
                                 ColumnWidth="3.33%"
                                 LogicalFilterOperator="LogicalFilterOperator.Or"
                                 PagerHorizontalAlign="HorizontalAlign.Center">
                     <Columns>
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroTrans" Title="Nro Certificado" Width="5.3%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroOrden" Title="Nro Orden" Width="12%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Vnom" Title="Socio Vendedor" Width="12%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Cnom" Title="Socio Comprador" Width="12%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroTrans" Title="Nro Certificado" Width="8%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="NroTrans" Title="Nro Certificado" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Fectrans" Title="Fecha de Transferencia" Width="9%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Fectrans" Title="Fecha de Transferencia" OnChange="OnSortChanged" /></HeaderTemplate>
+                            <Template Context="data">
+                                @if (data.Fectrans.HasValue)
+                                {
+                                    <a>@data.Fectrans.Value.ToString("dd/MM/yyyy")</a>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="NroOrden" Title="Nro Orden" Width="8%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="NroOrden" Title="Nro Orden" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Vnom" Title="Socio Vendedor" Width="13%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Vnom" Title="Socio Vendedor" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Cnom" Title="Socio Comprador" Width="13%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Cnom" Title="Socio Comprador" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
 
                         <!-- Campos del toro -->
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroHba" Title="HBA" Width="14%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroTatuaje" Title="Tatuaje" Width="14%" />
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroNombre" Title="Nombre Toro" Width="16%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroHba" Filterable="false" Title="HBA" Width="9%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroTatuaje" Filterable="false" Title="Tatuaje" Width="8%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="ToroNombre" Filterable="false" Title="Nombre Toro" Width="12%" />
 
-                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Establecimiento.Nombre" Title="Establecimiento" Width="10%" />
+                        <RadzenDataGridColumn TItem="TranssbRowVM" Property="Establecimiento.Nombre" Title="Establecimiento" Width="13%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Establecimiento.Nombre" Title="Establecimiento" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="TranssbRowVM" Filterable="false" Width="3.33%">
                             <Template Context="data">
                                 <button class="btn" title="Editar Certificado" @onclick="() => add(data.Id)"><FeatherEdit Size="16" Color="green" /></button>
@@ -175,80 +221,79 @@
     };
 
     public bool allowFiltering = false;
-    bool isLoading = false;
-    int cantidad;
+    readonly PagedGridLoader<TranssbRowVM> pagina = new();
 
-    // Ahora la respuesta espera items con 'Toro'
-    RespuestaTranssbVM oRespuestaCruda = new();
-    List<TranssbRowVM> filas = new();
-    List<Estable> establecimientos = new();
+    // Orden inicial: la fecha de transferencia más reciente primero. Los campos coinciden con la
+    // Property de cada columna y con TranssbRepositorio.Orden (los datos del toro no se ordenan).
+    readonly ListSort sort = new(
+        new[]
+        {
+            new SortField("Fectrans", "Fecha de transferencia", SortValueKind.Date),
+            new SortField("Id", "Orden de carga", SortValueKind.Date, "Primeros cargados primero", "Últimos cargados primero"),
+            new SortField("NroTrans", "Nro certificado", SortValueKind.Number),
+            new SortField("NroOrden", "Nro orden", SortValueKind.Text),
+            new SortField("Vnom", "Socio vendedor", SortValueKind.Text),
+            new SortField("Cnom", "Socio comprador", SortValueKind.Text),
+            new SortField("Establecimiento.Nombre", "Establecimiento", SortValueKind.Text),
+        },
+        defaultKey: "Fectrans",
+        defaultDescending: true);
 
     protected override async Task OnInitializedAsync()
     {
-        await Get();
-    }
-
-    async Task Get()
-    {
-        var esSocio = await UserHasRole("Socio");
-
-        if (!esSocio)
-        {
-            var c = await _transsbServicio.CantidadTotal();
-            cantidad = c.List;
-
-            oRespuestaCruda = await http.GetFromJsonAsync<RespuestaTranssbVM>(
-                $"api/transsb/LimitadosFiltrados?skip=0&take=15");
-
-            FusionarFilas();
-            StateHasChanged();
-        }
-        else
+        if (await UserHasRole("Socio"))
         {
             socioId = await CurrentUserHelper.GetCurrentSocioIdAsync(AuthenticationStateProvider, Http) ?? 0;
-            oRespuestaCruda = await http.GetFromJsonAsync<RespuestaTranssbVM>(
-                $"api/transsb/LimitadosFiltrados?skip=0&take=0");
+        }
 
-            cantidad = oRespuestaCruda.List.Count;
-            FusionarFilas();
+        await CargarPagina(0, 15, null);
+    }
+
+    // Paginado, filtrado y ordenado en el servidor; a un socio el servidor lo acota a su razón social.
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    Task CargarPagina(int skip, int top, string? filtro)
+        => pagina.LoadAsync(
+            async () =>
+            {
+                var respuesta = await http.GetPageAsync<TranssbItemVM>("api/transsb/SearchPaged", skip, top, filtro, sort.Key, sort.Descending);
+                return new Respuesta<PagedResponse<TranssbRowVM>>
+                {
+                    Exito = respuesta.Exito,
+                    Mensaje = respuesta.Mensaje,
+                    List = respuesta.List == null
+                        ? null!
+                        : new PagedResponse<TranssbRowVM> { Items = respuesta.List.Items.Select(AFila).ToList(), TotalCount = respuesta.List.TotalCount }
+                };
+            },
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar las transferencias. {mensaje}", SweetAlertIcon.Error));
+
+    Task OnSortChanged() => PagedGridLoader<TranssbRowVM>.ReloadFromStartAsync(grid);
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
+    {
+        if (grid != null)
+        {
+            await grid.Reload();
         }
     }
 
-    async Task LoadData(LoadDataArgs args)
+    // Fila plana para la grilla desde el item con el toro anidado.
+    static TranssbRowVM AFila(TranssbItemVM item) => new()
     {
-        isLoading = true;
-
-        string url = !string.IsNullOrEmpty(args.Filter)
-            ? $"api/transsb/LimitadosFiltrados?skip={args.Skip}&take={args.Top}&expression={Uri.EscapeDataString(args.Filter)}"
-            : $"api/transsb/LimitadosFiltrados?skip={args.Skip}&take={args.Top}";
-
-        oRespuestaCruda = await http.GetFromJsonAsync<RespuestaTranssbVM>(url);
-        FusionarFilas();
-
-        isLoading = false;
-        StateHasChanged();
-    }
-
-    void FusionarFilas()
-    {
-        // armamos las filas desde los items que incluyen Toro
-        filas = oRespuestaCruda.List.Select(item =>
-        {
-            var row = new TranssbRowVM
-                {
-                    Id = item.Id,
-                    NroTrans = item.NroTrans,
-                    NroOrden = item.NroOrden,
-                    Vnom = item.Vnom,
-                    Cnom = item.Cnom,
-                    Establecimiento = item.Establecimiento,
-                    ToroHba = item.Toro?.Hba,
-                    ToroTatuaje = item.Toro?.Tatpart,
-                    ToroNombre = item.Toro?.ToroNombre
-                };
-            return row;
-        }).ToList();
-    }
+        Id = item.Id,
+        NroTrans = item.NroTrans,
+        Fectrans = item.Fectrans,
+        NroOrden = item.NroOrden,
+        Vnom = item.Vnom,
+        Cnom = item.Cnom,
+        Establecimiento = item.Establecimiento,
+        ToroHba = item.Toro?.Hba,
+        ToroTatuaje = item.Toro?.Tatpart,
+        ToroNombre = item.Toro?.ToroNombre
+    };
 
     private async Task<bool> UserHasRole(string role)
     {
@@ -269,12 +314,6 @@
         await grid!.Reload();
         if (response)
         {
-            var baseItem = oRespuestaCruda.List.FirstOrDefault(x => x.Id == id);
-            if (baseItem != null) oRespuestaCruda.List.Remove(baseItem);
-
-            var rowItem = filas.FirstOrDefault(x => x.Id == id);
-            if (rowItem != null) filas.Remove(rowItem);
-
             if (currentPage >= grid.Count / grid.PageSize && grid.Count != 0)
                 await grid.GoToPage(currentPage - 1);
             else if (grid.Count != 0)
@@ -323,8 +362,7 @@
                 }
                 else
                 {
-                    await Get();
-                    await grid!.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -349,23 +387,14 @@
             }
             else
             {
-                await Get();
-                await grid!.GoToPage(currentPage);
+                await Refrescar();
             }
         }
     }
 
     /* ======== VMs locales ======== */
 
-    // Lo que devuelve el endpoint ACTUAL: cada item trae 'Toro'
-    public class RespuestaTranssbVM
-    {
-        public int Exito { get; set; }
-        public string? Mensaje { get; set; }
-        public List<TranssbItemVM> List { get; set; } = new();
-    }
-
-    // Item con el Toro anidado, mapeable desde el JSON del endpoint
+    // Item de api/transsb/SearchPaged: la transferencia con el Toro anidado
     public class TranssbItemVM : PaginaToros.Shared.Models.TranssbDTO
     {
         public ToroExtraVM? Toro { get; set; }

@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
@@ -53,6 +54,41 @@ namespace PaginaToros.Server.Repositorio.Implementacion
                 throw;
             }
         }
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/Establecimientos/Establecimientos.razor. No hay fecha de alta confiable
+        // (FCH_USU es legacy y FECING copia la del socio), así que por defecto va el último cargado.
+        public const string SortOrdenCarga = "Id";
+
+        public static readonly SortMap<Estable> Orden = new SortMap<Estable>(x => x.Id, SortOrdenCarga, defaultDescending: true)
+            .AddId(SortOrdenCarga)
+            .AddNumericText(nameof(Estable.Ecod), x => x.Ecod)
+            .Add("Socio.Nombre", x => x.Socio!.Nombre)
+            .Add(nameof(Estable.Activo), x => x.Activo)
+            .Add(nameof(Estable.Nombre), x => x.Nombre)
+            .Add(nameof(Estable.Encargado), x => x.Encargado)
+            .Add(nameof(Estable.Direcc), x => x.Direcc)
+            .Add(nameof(Estable.Tel), x => x.Tel)
+            .Add(nameof(Estable.Locali), x => x.Locali)
+            .Add(nameof(Estable.Codpos), x => x.Codpos)
+            .Add("Provincia.Nombre", x => x.Provincia!.Nombre)
+            .Add(nameof(Estable.Codzon), x => x.Codzon)
+            .Add(nameof(Estable.Fechacreacion), x => x.Fechacreacion);
+
+        public Task<(List<Estable> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+        {
+            IQueryable<Estable> query = _dbContext.Estables
+                .AsNoTracking()
+                .Include(x => x.Socio)
+                .Include(x => x.Provincia);
+
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            return query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
+        }
+
         public async Task<List<Estable>> LimitadosFiltrados(int skip, int take, string filtro = null)
         {
             try

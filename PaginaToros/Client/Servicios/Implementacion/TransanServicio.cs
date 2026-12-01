@@ -2,6 +2,7 @@
 using PaginaToros.Shared.Models;
 using PaginaToros.Shared.Models.Response;
 using System.Net.Http.Json;
+using PaginaToros.Client.Servicios;
 
 namespace PaginaToros.Client.Servicios.Implementacion
 {
@@ -23,6 +24,9 @@ namespace PaginaToros.Client.Servicios.Implementacion
             var result = await _http.GetFromJsonAsync<Respuesta<int>>($"api/Transan/cantidad");
             return result;
         }
+        public Task<Respuesta<PagedResponse<TransanDTO>>> SearchPaged(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+            => _http.GetPageAsync<TransanDTO>("api/Transan/SearchPaged", skip, take, filtro, sortBy, sortDescending);
+
         public async Task<Respuesta<List<TransanDTO>>> LimitadosFiltrados(int skip, int take, string filter)
         {
             var result = await _http.GetFromJsonAsync<Respuesta<List<TransanDTO>>>($"api/Transan/LimitadosFiltrados?skip={skip}&take={take}&expression={filter}");

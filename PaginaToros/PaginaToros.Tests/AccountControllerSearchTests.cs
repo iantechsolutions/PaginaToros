@@ -64,6 +64,41 @@ public class AccountControllerSearchTests
         Assert.Equal(Utilities.MSGNODATA, notFound.Value);
     }
 
+    [Theory]
+    [InlineData(null, true, new[] { 3, 2, 1 })]
+    [InlineData("Names", false, new[] { 1, 2, 3 })]
+    [InlineData("LastNames", true, new[] { 1, 2, 3 })]
+    [InlineData("LastNames", false, new[] { 3, 2, 1 })]
+    [InlineData("Names.Substring(0)", false, new[] { 3, 2, 1 })]
+    public async Task SearchUsersPaged_OrdenaPorElCampoPedido_YPorDefectoElUltimoDadoDeAlta(string? sortBy, bool descending, int[] expected)
+    {
+        using var scope = CreateContext();
+        Seed(scope.DomainContext);
+
+        var controller = CreateController(scope.DomainContext);
+
+        var result = await controller.SearchUsersPaged(0, 10, null, null, sortBy, descending);
+        var wrapper = DeserializeResponse(result);
+        var users = JsonSerializer.Deserialize<List<User>>(wrapper.EntitiesPricipal) ?? new List<User>();
+
+        Assert.Equal(expected, users.Select(x => x.Id));
+    }
+
+    [Fact]
+    public async Task GetUsers_RutaVieja_SigueDevolviendoElUltimoDadoDeAltaPrimero()
+    {
+        using var scope = CreateContext();
+        Seed(scope.DomainContext);
+
+        var controller = CreateController(scope.DomainContext);
+
+        var result = await controller.GetUsers("TODO", "TODO", 1);
+        var wrapper = DeserializeResponse(result);
+        var users = JsonSerializer.Deserialize<List<User>>(wrapper.EntitiesPricipal) ?? new List<User>();
+
+        Assert.Equal(3, users.First().Id);
+    }
+
     private static AccountController CreateController(hereford_prContext domainContext)
     {
         var identityOptions = new DbContextOptionsBuilder<ApplicationDbContext>()

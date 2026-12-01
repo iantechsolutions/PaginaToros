@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
@@ -69,6 +70,36 @@ namespace PaginaToros.Server.Repositorio.Implementacion
             {
                 throw;
             }
+        }
+
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/Transferencias/Animales/TransferenciasAn.razor. Por defecto, la fecha de
+        // proceso (FCH_USU) más reciente primero, como el orden histórico del listado.
+        public static readonly SortMap<Transan> Orden = new SortMap<Transan>(x => x.Id, nameof(Transan.FchUsu), defaultDescending: true)
+            .Add(nameof(Transan.FchUsu), x => x.FchUsu)
+            .Add(nameof(Transan.Fecvta), x => x.Fecvta)
+            .AddNumericText(nameof(Transan.NroCert), x => x.NroCert)
+            .Add(nameof(Transan.Vnom), x => x.Vnom)
+            .Add(nameof(Transan.Cnom), x => x.Cnom)
+            .Add(nameof(Transan.Plant), x => x.Plant)
+            .Add(nameof(Transan.NvoPla), x => x.NvoPla)
+            .Add(nameof(Transan.CantHem), x => x.CantHem)
+            .Add(nameof(Transan.CantMach), x => x.CantMach)
+            .Add(nameof(Transan.Tiphac), x => x.Tiphac)
+            .Add(nameof(Transan.Hemsta), x => x.Hemsta)
+            .Add(nameof(Transan.Tipohem), x => x.Tipohem)
+            .Add(nameof(Transan.CantChem), x => x.CantChem)
+            .Add(nameof(Transan.CantCmach), x => x.CantCmach);
+
+        public Task<(List<Transan> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+        {
+            IQueryable<Transan> query = _dbContext.Transans.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            return query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
         }
 
         public async Task<bool> Eliminar(Transan entidad)

@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
@@ -68,6 +69,32 @@ namespace PaginaToros.Server.Repositorio.Implementacion
             {
                 throw;
             }
+        }
+
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/Transferencias/Futuro/TransferenciasFu.razor. Por defecto, la fecha de
+        // transferencia más reciente primero (FECTRANS siempre está cargada; FCH_USU no).
+        public static readonly SortMap<Futcontrol> Orden = new SortMap<Futcontrol>(x => x.Id, nameof(Futcontrol.Fectrans), defaultDescending: true)
+            .Add(nameof(Futcontrol.Fectrans), x => x.Fectrans)
+            .Add(nameof(Futcontrol.FchUsu), x => x.FchUsu)
+            .AddNumericText(nameof(Futcontrol.NroTrans), x => x.NroTrans)
+            .Add(nameof(Futcontrol.Vnom), x => x.Vnom)
+            .Add(nameof(Futcontrol.Cnom), x => x.Cnom)
+            .Add(nameof(Futcontrol.Plantel), x => x.Plantel)
+            .Add(nameof(Futcontrol.PlantDest), x => x.PlantDest)
+            .Add(nameof(Futcontrol.CantHem), x => x.CantHem)
+            .Add(nameof(Futcontrol.CantMach), x => x.CantMach)
+            .Add(nameof(Futcontrol.Hemsta), x => x.Hemsta);
+
+        public Task<(List<Futcontrol> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+        {
+            IQueryable<Futcontrol> query = _dbContext.Futcontrols.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            return query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
         }
 
         public async Task<bool> Eliminar(Futcontrol entidad)

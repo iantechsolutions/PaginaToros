@@ -222,6 +222,53 @@ public class TransanControllerTests
         Assert.False(await scope.Context.Transans.AnyAsync(x => x.Id != 1));
     }
 
+    [Fact]
+    public async Task SearchPaged_LimitsASocioToTransfersOfItsActiveSocio()
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+        scope.Context.Transans.AddRange(
+            new Transan { Id = 10, NroCert = "0010", FchUsu = new DateTime(2024, 2, 1), Sven = "3000", Scom = "2000" },
+            new Transan { Id = 11, NroCert = "0011", FchUsu = new DateTime(2024, 3, 1), Sven = "3000", Scom = "4000" });
+        await scope.Context.SaveChangesAsync();
+        scope.Context.ChangeTracker.Clear();
+
+        var controller = CreateController(scope.Context, new UserSocioAccessContext
+        {
+            IsAuthenticated = true,
+            IsSocioUser = true,
+            ActiveSocioId = 2,
+            ActiveSocioCode = "2000"
+        });
+
+        var result = await controller.SearchPaged(0, 15);
+
+        var ok = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status200OK, ok.StatusCode);
+        var response = Assert.IsType<Respuesta<PagedResponse<TransanDTO>>>(ok.Value);
+        // Comprador en ambas; la 11 es de otros socios. Orden por fecha de proceso descendente.
+        Assert.Equal(new[] { 10, 1 }, response.List.Items.Select(x => x.Id));
+        Assert.Equal(2, response.List.TotalCount);
+    }
+
+    [Fact]
+    public async Task SearchPaged_DeniesASocioWithoutActiveSocio()
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+
+        var controller = CreateController(scope.Context, new UserSocioAccessContext
+        {
+            IsAuthenticated = true,
+            IsSocioUser = true
+        });
+
+        var result = await controller.SearchPaged(0, 15);
+
+        var denied = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+    }
+
     private static TransanController CreateController(
         hereford_prContext context,
         UserSocioAccessContext? accessContext = null,

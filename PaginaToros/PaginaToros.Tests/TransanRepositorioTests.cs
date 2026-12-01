@@ -33,6 +33,53 @@ public class TransanRepositorioTests
         Assert.Equal(new[] { 1, 3 }, result.Select(x => x.Id));
     }
 
+    [Fact]
+    public async Task SearchPaged_ByDefault_OrdersByProcessDateDescending_WithEmptyDatesLast()
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+
+        var repo = new TransanRepositorio(scope.Context);
+
+        var (items, total) = await repo.SearchPagedAsync(0, 15, null, null, true);
+
+        Assert.Equal(new[] { 2, 1, 3, 4 }, items.Select(x => x.Id));
+        Assert.Equal(4, total);
+    }
+
+    [Theory]
+    [InlineData(true, new[] { 4, 3, 2, 1, 5 })]
+    [InlineData(false, new[] { 1, 2, 3, 4, 5 })]
+    public async Task SearchPaged_BySaleDate_KeepsEmptyDatesLastInBothDirections(bool descending, int[] expected)
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+        scope.Context.Transans.Add(new Transan { Id = 5, NroCert = "005", Fecvta = null, Sven = "1000", Vnom = "Vendedor E" });
+        scope.Context.SaveChanges();
+        scope.Context.ChangeTracker.Clear();
+
+        var repo = new TransanRepositorio(scope.Context);
+
+        var (items, _) = await repo.SearchPagedAsync(0, 15, null, "Fecvta", descending);
+
+        Assert.Equal(expected, items.Select(x => x.Id));
+    }
+
+    [Fact]
+    public async Task SearchPaged_CountsTheFilteredSet_AndPagesAfterSorting()
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+
+        var repo = new TransanRepositorio(scope.Context);
+
+        var (items, total) = await repo.SearchPagedAsync(1, 1, "Id != 2", "Fecvta", sortDescending: true);
+
+        // Sin el 2, por fecha de venta descendente: 4, 3, 1 → la segunda fila es el 3.
+        Assert.Equal(new[] { 3 }, items.Select(x => x.Id));
+        Assert.Equal(3, total);
+    }
+
     private static TestContextScope CreateContext()
     {
         var options = new DbContextOptionsBuilder<hereford_prContext>()

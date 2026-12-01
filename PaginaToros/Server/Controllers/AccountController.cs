@@ -607,7 +607,7 @@ namespace PaginaToros.Server.Controllers
                 if (status == "TODO") status = "";
 
                 var skip = Math.Max(actualPage - 1, 0) * Utilities.REGISTERSPERPAGE;
-                return await SearchUsersPagedInternal(skip, Utilities.REGISTERSPERPAGE, search, status, actualPage);
+                return await SearchUsersPagedInternal(skip, Utilities.REGISTERSPERPAGE, search, status, actualPage, sortBy: null, sortDescending: true);
             }
             catch (Exception e)
             {
@@ -616,12 +616,12 @@ namespace PaginaToros.Server.Controllers
         }
 
         [HttpGet("SearchUsersPaged")]
-        public async Task<ActionResult> SearchUsersPaged(int skip, int take, string? searchText = null, string? status = null)
+        public async Task<ActionResult> SearchUsersPaged(int skip, int take, string? searchText = null, string? status = null, string? sortBy = null, bool sortDescending = true)
         {
             try
             {
                 var page = take > 0 ? (skip / take) + 1 : 1;
-                return await SearchUsersPagedInternal(skip, take, searchText, status, page);
+                return await SearchUsersPagedInternal(skip, take, searchText, status, page, sortBy, sortDescending);
             }
             catch (Exception e)
             {
@@ -629,7 +629,19 @@ namespace PaginaToros.Server.Controllers
             }
         }
 
-        private async Task<ActionResult> SearchUsersPagedInternal(int skip, int take, string? searchText, string? status, int actualPage)
+        // Campos ordenables del listado de usuarios: coinciden con la Property de las columnas de
+        // Client/Pages/Auth/UsersList.razor. Por defecto, el último dado de alta primero.
+        internal static readonly SortMap<PaginaToros.Shared.Models.User> UsersOrder = new SortMap<PaginaToros.Shared.Models.User>(x => x.Id, nameof(PaginaToros.Shared.Models.User.Created), defaultDescending: true)
+            .Add(nameof(PaginaToros.Shared.Models.User.Created), x => x.Created)
+            .Add(nameof(PaginaToros.Shared.Models.User.Names), x => x.Names)
+            .Add(nameof(PaginaToros.Shared.Models.User.LastNames), x => x.LastNames)
+            .AddNumericText(nameof(PaginaToros.Shared.Models.User.Dni), x => x.Dni)
+            .Add(nameof(PaginaToros.Shared.Models.User.Phone), x => x.Phone)
+            .Add(nameof(PaginaToros.Shared.Models.User.Rol), x => x.Rol)
+            .Add(nameof(PaginaToros.Shared.Models.User.Status), x => x.Status)
+            .Add(nameof(PaginaToros.Shared.Models.User.Email), x => x.Email);
+
+        private async Task<ActionResult> SearchUsersPagedInternal(int skip, int take, string? searchText, string? status, int actualPage, string? sortBy, bool sortDescending)
         {
             var normalizedSearch = searchText?.Trim() ?? string.Empty;
             var normalizedStatus = status?.Trim() ?? string.Empty;
@@ -640,8 +652,7 @@ namespace PaginaToros.Server.Controllers
             if (allRegisters <= 0)
                 return NotFound(Utilities.MSGNODATA);
 
-            var entities = await query
-                .OrderByDescending(x => x.Id)
+            var entities = await UsersOrder.Apply(query, sortBy, sortDescending)
                 .Skip(Math.Max(skip, 0))
                 .Take(Math.Max(take, 1))
                 .ToListAsync();

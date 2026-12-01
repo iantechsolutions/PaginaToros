@@ -2,6 +2,7 @@
 using PaginaToros.Shared.Models;
 using PaginaToros.Shared.Models.Response;
 using System.Net.Http.Json;
+using PaginaToros.Client.Servicios;
 
 namespace PaginaToros.Client.Servicios.Implementacion
 {
@@ -28,6 +29,9 @@ namespace PaginaToros.Client.Servicios.Implementacion
             var result = await _http.GetFromJsonAsync<Respuesta<List<Desepla1DTO>>>($"api/Desepla1/LimitadosFiltrados?skip={skip}&take={take}&expression={filter}");
             return result;
         }
+        public Task<Respuesta<PagedResponse<Desepla1DTO>>> SearchPaged(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+            => _http.GetPageAsync<Desepla1DTO>("api/Desepla1/SearchPaged", skip, take, filtro, sortBy, sortDescending);
+
         public async Task<Respuesta<List<Desepla1DTO>>> LimitadosFiltradosNoInclude(int skip, int take, string? filter = null)
         {
             var result = await _http.GetFromJsonAsync<Respuesta<List<Desepla1DTO>>>($"api/Desepla1/LimitadosFiltradosNoInclude?skip={skip}&take={take}&expression={filter}");

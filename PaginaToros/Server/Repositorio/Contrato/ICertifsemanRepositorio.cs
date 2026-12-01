@@ -13,6 +13,7 @@ namespace PaginaToros.Server.Repositorio.Contrato
         Task<Certifseman?> ObtenerPorClave(string? nrocen, string nroCert, string hba, int? excludeId = null);
         Task<List<Certifseman>> LimitadosFiltrados(int skip, int take, string filtro = null);
         Task<List<Certifseman>> LimitadosFiltradosNoInclude(int skip, int take, string filtro = null);
+        Task<(List<Certifseman> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending);
         Task<bool> Eliminar(Certifseman entidad);
 
         Task<bool> UpdateNrDosiAsync(int id, int nrDosi);

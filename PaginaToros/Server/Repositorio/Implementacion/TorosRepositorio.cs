@@ -59,53 +59,86 @@ namespace PaginaToros.Server.Repositorio.Implementacion
             return query;
         }
 
+        /// <summary>
+        /// Orden del listado de toros. Las claves son las de <c>TorosFilterRequest.SortBy</c> (sin
+        /// distinguir mayúsculas) y coinciden con el selector de Client/Pages/Toros/Toros.razor.
+        /// Por defecto (o con "estado" descendente): activos primero y después el último cargado.
+        /// Reglas comunes a los listados: los vacíos van siempre al final, en ambas direcciones, y
+        /// los empates se resuelven por el último cargado (CreatedAt y después Id, descendentes).
+        /// </summary>
         private static IQueryable<Torosuni> ApplyOrdering(
             IQueryable<Torosuni> query,
             TorosFilterRequest request)
         {
-            var sortBy = request.SortBy?.Trim();
             var descending = string.Equals(request.SortDirection, "desc", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(request.SortDirection, "descending", StringComparison.OrdinalIgnoreCase);
 
-            if (string.IsNullOrWhiteSpace(sortBy))
+            IOrderedQueryable<Torosuni> ordered;
+            switch (request.SortBy?.Trim().ToLowerInvariant())
             {
-                return query
-                    .OrderBy(t => t.CodEstado == "1" ? 0 : 1)
-                    .ThenByDescending(t => t.CreatedAt)
-                    .ThenByDescending(t => t.Id);
+                case "estado" when !descending:
+                    ordered = query.OrderBy(t => t.CodEstado == "1" ? 1 : 0);
+                    break;
+                case "propietario":
+                    ordered = EmptiesLast(
+                        query,
+                        t => t.Socio == null || t.Socio.Nombre == null || t.Socio.Nombre == "",
+                        t => t.Socio != null && t.Socio.Nombre != "" ? t.Socio.Nombre : null,
+                        descending);
+                    break;
+                case "establecimiento":
+                    ordered = EmptiesLast(
+                        query,
+                        t => t.Establecimiento == null || t.Establecimiento.Nombre == null || t.Establecimiento.Nombre == "",
+                        t => t.Establecimiento != null && t.Establecimiento.Nombre != "" ? t.Establecimiento.Nombre : null,
+                        descending);
+                    break;
+                case "nombretoro":
+                    ordered = EmptiesLast(query, t => t.NomDad == null || t.NomDad == "", t => t.NomDad == "" ? null : t.NomDad, descending);
+                    break;
+                case "fechas":
+                    ordered = EmptiesLast(query, t => t.Fechasba == null || t.Fechasba.Length < 10, BuildFechaSSortKey(), descending);
+                    break;
+                case "hba":
+                    ordered = EmptiesLast(query, t => t.Hba == null || t.Hba == "", t => t.Hba == "" ? null : t.Hba, descending);
+                    break;
+                case "tatuaje":
+                    ordered = EmptiesLast(query, t => t.Tatpart == null || t.Tatpart == "", t => t.Tatpart == "" ? null : t.Tatpart, descending);
+                    break;
+                case "fechanacimiento":
+                    ordered = EmptiesLast(query, t => t.Nacido == null, t => t.Nacido, descending);
+                    break;
+                case "createdat":
+                    return descending
+                        ? query.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
+                        : query.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id);
+                default:
+                    // Sin orden, "estado" descendente o una clave desconocida: activos primero.
+                    ordered = query.OrderBy(t => t.CodEstado == "1" ? 0 : 1);
+                    break;
             }
 
-            return sortBy.ToLowerInvariant() switch
-            {
-                "estado" => ApplyDirection(query, t => t.CodEstado, descending).ThenByDescending(t => t.CreatedAt),
-                "propietario" => ApplyDirection(query, t => t.Socio != null ? t.Socio.Nombre : string.Empty, descending).ThenByDescending(t => t.CreatedAt),
-                "establecimiento" => ApplyDirection(query, t => t.Establecimiento != null ? t.Establecimiento.Nombre : string.Empty, descending).ThenByDescending(t => t.CreatedAt),
-                "nombretoro" => ApplyDirection(query, t => t.NomDad, descending).ThenByDescending(t => t.CreatedAt),
-                "fechas" => ApplyDirection(query, BuildFechaSSortKey(), descending).ThenByDescending(t => t.CreatedAt),
-                "hba" => ApplyDirection(query, t => t.Hba, descending).ThenByDescending(t => t.CreatedAt),
-                "tatuaje" => ApplyDirection(query, t => t.Tatpart, descending).ThenByDescending(t => t.CreatedAt),
-                "fechanacimiento" => ApplyDirection(query, t => t.Nacido, descending).ThenByDescending(t => t.CreatedAt),
-                "createdat" => ApplyDirection(query, t => t.CreatedAt, descending).ThenByDescending(t => t.Id),
-                _ => query
-                    .OrderBy(t => t.CodEstado == "1" ? 0 : 1)
-                    .ThenByDescending(t => t.CreatedAt)
-                    .ThenByDescending(t => t.Id)
-            };
+            return ordered
+                .ThenByDescending(t => t.CreatedAt)
+                .ThenByDescending(t => t.Id);
         }
 
-        private static IOrderedQueryable<Torosuni> ApplyDirection<TKey>(
+        private static IOrderedQueryable<Torosuni> EmptiesLast<TKey>(
             IQueryable<Torosuni> query,
+            Expression<Func<Torosuni, bool>> isEmpty,
             Expression<Func<Torosuni, TKey>> keySelector,
             bool descending)
         {
-            return descending ? query.OrderByDescending(keySelector) : query.OrderBy(keySelector);
+            var emptiesLast = query.OrderBy(isEmpty);
+            return descending ? emptiesLast.ThenByDescending(keySelector) : emptiesLast.ThenBy(keySelector);
         }
 
-        private static Expression<Func<Torosuni, string>> BuildFechaSSortKey()
+        private static Expression<Func<Torosuni, string?>> BuildFechaSSortKey()
         {
+            // FECHASBA es texto dd/MM/yyyy: se reordena a yyyyMMdd para comparar como fecha.
             return t => t.Fechasba != null && t.Fechasba.Length >= 10
                 ? t.Fechasba.Substring(6, 4) + t.Fechasba.Substring(3, 2) + t.Fechasba.Substring(0, 2)
-                : string.Empty;
+                : null;
         }
 
         public async Task<List<Torosuni>> Lista(int skip, int take)

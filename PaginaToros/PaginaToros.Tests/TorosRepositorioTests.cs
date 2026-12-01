@@ -96,6 +96,55 @@ public class TorosRepositorioTests
         Assert.Equal(new[] { "Alfa", "Bravo", "Delta", "Zonda" }, result.Items.Select(t => t.NomDad));
     }
 
+    [Theory]
+    [InlineData("estado", "desc", new[] { 2, 1, 4, 3 })]
+    [InlineData("ESTADO", "desc", new[] { 2, 1, 4, 3 })]
+    [InlineData("estado", "asc", new[] { 4, 3, 2, 1 })]
+    [InlineData("clave-inexistente", "asc", new[] { 2, 1, 4, 3 })]
+    public async Task SearchAsync_EstadoDescendente_EsElOrdenPorDefecto(string sortBy, string direction, int[] expected)
+    {
+        using var context = CreateContext();
+        Seed(context);
+        var repo = new TorosRepositorio(context);
+
+        var result = await repo.SearchAsync(new TorosFilterRequest { Skip = 0, Take = 10, SortBy = sortBy, SortDirection = direction });
+
+        Assert.Equal(expected, result.Items.Select(t => t.Id));
+    }
+
+    [Theory]
+    [InlineData("fechaS", "desc", new[] { 3, 1, 5, 2 })]
+    [InlineData("fechaS", "asc", new[] { 1, 3, 5, 2 })]
+    [InlineData("fechaNacimiento", "desc", new[] { 3, 1, 5, 2 })]
+    [InlineData("fechaNacimiento", "asc", new[] { 1, 3, 5, 2 })]
+    [InlineData("hba", "asc", new[] { 1, 3, 5, 2 })]
+    [InlineData("hba", "desc", new[] { 3, 1, 5, 2 })]
+    [InlineData("nombreToro", "desc", new[] { 3, 1, 5, 2 })]
+    public async Task SearchAsync_DejaLosVaciosAlFinalEnAmbasDirecciones_YDesempataPorUltimoCargado(string sortBy, string direction, int[] expected)
+    {
+        using var context = CreateContext();
+        SeedConVacios(context);
+        var repo = new TorosRepositorio(context);
+
+        var result = await repo.SearchAsync(new TorosFilterRequest { Skip = 0, Take = 10, SortBy = sortBy, SortDirection = direction });
+
+        Assert.Equal(expected, result.Items.Select(t => t.Id));
+    }
+
+    [Theory]
+    [InlineData("desc", new[] { 4, 3, 2, 1 })]
+    [InlineData("asc", new[] { 1, 2, 3, 4 })]
+    public async Task SearchAsync_PorFechaDeCarga_RespetaLaDireccion(string direction, int[] expected)
+    {
+        using var context = CreateContext();
+        Seed(context);
+        var repo = new TorosRepositorio(context);
+
+        var result = await repo.SearchAsync(new TorosFilterRequest { Skip = 0, Take = 10, SortBy = "createdAt", SortDirection = direction });
+
+        Assert.Equal(expected, result.Items.Select(t => t.Id));
+    }
+
     [Fact]
     public async Task GetFilterMetadataAsync_ReturnsEstablecimientosForSelectedSocio()
     {
@@ -174,6 +223,21 @@ public class TorosRepositorioTests
             .Options;
 
         return new hereford_prContext(options);
+    }
+
+    // 1 y 3 con datos; 2 y 5 sin HBA, nombre, alta ni nacimiento (2 con nulos, 5 con texto vacío).
+    // 5 es el último cargado, así que entre los vacíos va primero.
+    private static void SeedConVacios(hereford_prContext context)
+    {
+        var socio = new Socio { Id = 10, Scod = "S10", Nombre = "Socio Norte", Codpos2 = "010" };
+        context.Socios.Add(socio);
+        context.Torosunis.AddRange(
+            new Torosuni { Id = 1, CodEstado = "1", CreatedAt = new DateTime(2026, 1, 10), Socio = socio, Criador = "S10", NomDad = "Alfa", Hba = "HBA-1", Nacido = new DateTime(2020, 1, 1), Fechasba = "15/03/2019" },
+            new Torosuni { Id = 2, CodEstado = "1", CreatedAt = new DateTime(2026, 2, 10), Socio = socio, Criador = "S10", NomDad = null, Hba = null, Nacido = null, Fechasba = null },
+            new Torosuni { Id = 3, CodEstado = "1", CreatedAt = new DateTime(2026, 3, 10), Socio = socio, Criador = "S10", NomDad = "Bravo", Hba = "HBA-2", Nacido = new DateTime(2021, 1, 1), Fechasba = "01/01/2020" },
+            new Torosuni { Id = 5, CodEstado = "1", CreatedAt = new DateTime(2026, 5, 10), Socio = socio, Criador = "S10", NomDad = "", Hba = "", Nacido = null, Fechasba = "" });
+
+        context.SaveChanges();
     }
 
     private static void Seed(hereford_prContext context)

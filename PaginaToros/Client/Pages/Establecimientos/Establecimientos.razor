@@ -27,7 +27,7 @@
 </style>
 <PageHeader Title="Establecimientos">
     <FilterToggle Active="allowFiltering" OnToggle="CambiarModoFiltro" />
-    @if (oRespuesta.List != null && !esSocio)
+    @if (pagina.Items != null && !esSocio)
     {
         <button type="button" class="pt-btn pt-btn--primary" @onclick="()=>add(0)">
             <FeatherPlus Size="16" Color="currentColor" />
@@ -36,24 +36,33 @@
     }
 </PageHeader>
 
-@if (oRespuesta.List != null)
+<PageToolbar>
+    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+</PageToolbar>
+
+@if (pagina.Items != null)
 {
     <div class="tablacontent pt-grid">
         <RadzenDataGrid AllowFiltering="allowFiltering" AllowColumnResize="true" AllowAllowAlternatingRows="true"
                         FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                         Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true"
                         FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                        Count="@cantidad" LoadData="LoadData" IsLoading="@isLoading"
-                        Data="@oRespuesta.List" TItem="EstableDTO" ColumnWidth="3.33%"
+                        Count="@pagina.Count" LoadData="LoadData" IsLoading="@pagina.IsLoading"
+                        Data="@pagina.Items" TItem="EstableDTO" ColumnWidth="3.33%"
                         LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
 
             <Columns>
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Ecod" Title="Cod. Establ." Width="3.6%" />
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Ecod" Title="Cod. Establ." Width="3.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Ecod" Title="Cod. Establ." OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
 
                 @* Solo para NO socios (admins/maestros) *@
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Socio.Nombre" Title="Socio" Width="7.34%" Visible="@(!esSocio)" />
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Socio.Nombre" Title="Socio" Width="7.34%" Visible="@(!esSocio)">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Socio.Nombre" Title="Socio" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
 
                 <RadzenDataGridColumn TItem="EstableDTO" Property="Activo" Title="Activo?" Width="3.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Activo" Title="Activo?" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @if (data.Activo == "S")
                         {
@@ -66,16 +75,34 @@
                     </Template>
                 </RadzenDataGridColumn>
 
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Nombre" Title="Nombre" Width="6.6%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Encargado" Title="Encargado" Width="4.6%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Direcc" Title="Domicilio" Width="4.6%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Tel" Title="Telefono" Width="5%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Locali" Title="Localidad" Width="5%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Codpos" Title="Codigo Postal" Width="5.6%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Provincia.Nombre" Title="Provincia" Width="5%" />
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Nombre" Title="Nombre" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Nombre" Title="Nombre" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Encargado" Title="Encargado" Width="4.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Encargado" Title="Encargado" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Direcc" Title="Domicilio" Width="4.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Direcc" Title="Domicilio" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Tel" Title="Telefono" Width="5%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Tel" Title="Telefono" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Locali" Title="Localidad" Width="5%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Locali" Title="Localidad" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Codpos" Title="Codigo Postal" Width="5.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Codpos" Title="Codigo Postal" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Provincia.Nombre" Title="Provincia" Width="5%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Provincia.Nombre" Title="Provincia" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="EstableDTO" Property="Plano" Title="Informacion" Width="5.3%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Codzon" Title="Cod. zona" Width="4.6%" />
-                <RadzenDataGridColumn TItem="EstableDTO" Property="Fechacreacion" Title="Año Creacion" Width="5.6%" />
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Codzon" Title="Cod. zona" Width="4.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Codzon" Title="Cod. zona" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="EstableDTO" Property="Fechacreacion" Title="Año Creacion" Width="5.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Fechacreacion" Title="Año Creacion" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
 
                 @* Botón editar: visible para todos *@
                 <RadzenDataGridColumn TItem="EstableDTO" Title="" Filterable="false" Width="3.33%">
@@ -106,31 +133,71 @@ else
     [CascadingParameter] public IModalService Modal { get; set; } = default!;
     public RadzenDataGrid<EstableDTO>? grid;
     int currentPage;
-    int cantidad;
     bool esSocio = false;
-    bool isLoading = false;
     public bool allowFiltering = false;
+    readonly PagedGridLoader<EstableDTO> pagina = new();
 
-    public Respuesta<List<EstableDTO>> oRespuesta = new Respuesta<List<EstableDTO>>();
+    // Orden inicial: el último establecimiento cargado primero (no hay fecha de alta confiable).
+    // Los campos coinciden con la Property de cada columna y con EstableRepositorio.Orden.
+    ListSort sort = CrearOrden(incluirSocio: true);
+
+    static ListSort CrearOrden(bool incluirSocio)
+    {
+        var campos = new List<SortField>
+        {
+            new("Id", "Orden de carga", SortValueKind.Date, "Primeros cargados primero", "Últimos cargados primero"),
+            new("Ecod", "Cod. establecimiento", SortValueKind.Number),
+        };
+        if (incluirSocio)
+        {
+            campos.Add(new("Socio.Nombre", "Socio", SortValueKind.Text));
+        }
+
+        campos.AddRange(new SortField[]
+        {
+            new("Activo", "Activo", SortValueKind.Text, "Inactivos primero", "Activos primero", FirstDescending: true),
+            new("Nombre", "Nombre", SortValueKind.Text),
+            new("Encargado", "Encargado", SortValueKind.Text),
+            new("Direcc", "Domicilio", SortValueKind.Text),
+            new("Tel", "Teléfono", SortValueKind.Text),
+            new("Locali", "Localidad", SortValueKind.Text),
+            new("Codpos", "Código postal", SortValueKind.Text),
+            new("Provincia.Nombre", "Provincia", SortValueKind.Text),
+            new("Codzon", "Cod. zona", SortValueKind.Text),
+            new("Fechacreacion", "Año de creación", SortValueKind.Number),
+        });
+
+        return new ListSort(campos, defaultKey: "Id", defaultDescending: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
-        await Get();
-    }
-    async Task Get()
-    {
         esSocio = await UserHasRole("Socio");
-        if (!esSocio)
+        if (esSocio)
         {
-            var cant = await _estableServicio.CantidadTotal();
-            cantidad = cant.List;
-            oRespuesta = await _estableServicio.Lista(0, 15);
+            sort = CrearOrden(incluirSocio: false);
         }
-        else
+
+        await CargarPagina(0, 15, null);
+    }
+
+    // Paginado, filtrado y ordenado en el servidor; a un socio el servidor lo acota a su razón social.
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    Task CargarPagina(int skip, int top, string? filtro)
+        => pagina.LoadAsync(
+            () => _estableServicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar los establecimientos. {mensaje}", SweetAlertIcon.Error));
+
+    Task OnSortChanged() => PagedGridLoader<EstableDTO>.ReloadFromStartAsync(grid);
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
+    {
+        if (grid != null)
         {
-            var context = await Http.GetFromJsonAsync<UserContextDTO>("api/Account/context");
-            var socioId = context?.ActiveSocioId ?? 0;
-            oRespuesta = await _estableServicio.GetBySocioId(socioId);
-            cantidad = oRespuesta.List?.Count ?? 0;
+            await grid.Reload();
         }
     }
 
@@ -139,8 +206,6 @@ else
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         return authenticationState.User.IsInRole(role);
     }
-
-
 
     public void CambiarModoFiltro()
     {
@@ -217,8 +282,7 @@ else
                 }
                 else
                 {
-                    await Get();
-                    await grid.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -245,8 +309,7 @@ else
             }
             else
             {
-                await Get();
-                await grid.GoToPage(currentPage);
+                await Refrescar();
             }
         }
     }
@@ -271,23 +334,7 @@ else
         }
         else
         {
-            await Get();
-            await grid.GoToPage(currentPage);
+            await Refrescar();
         }
-    }
-    async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
-        if (!string.IsNullOrEmpty(args.Filter))
-        {
-            oRespuesta = await _estableServicio.LimitadosFiltrados(args.Skip.Value, args.Top.Value, args.Filter);
-            // oRespuesta.List = oRespuesta.List.Where(args.Filter)
-        }
-        else
-        {
-            oRespuesta = await _estableServicio.Lista(args.Skip.Value, args.Top.Value);
-        }
-
-        isLoading = false;
     }
 }

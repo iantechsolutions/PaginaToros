@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
@@ -75,7 +76,38 @@ namespace PaginaToros.Server.Repositorio.Implementacion
             {
                 throw;
             }
-        }public async Task<List<Inspect>> LimitadosFiltrados(int skip, int take, string filtro = null)
+        }
+
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/Inspectores/Inspectores.razor. FCH_USU no se completa al dar de alta un
+        // inspector (los nuevos quedaban al final), así que por defecto va el último cargado (id).
+        public const string SortOrdenCarga = "Id";
+
+        public static readonly SortMap<Inspect> Orden = new SortMap<Inspect>(x => x.Id, SortOrdenCarga, defaultDescending: true)
+            .AddId(SortOrdenCarga)
+            .AddNumericText(nameof(Inspect.Icod), x => x.Icod)
+            .Add(nameof(Inspect.Nombre), x => x.Nombre)
+            .Add(nameof(Inspect.Direcc), x => x.Direcc)
+            .Add(nameof(Inspect.Locali), x => x.Locali)
+            .Add(nameof(Inspect.Codpos), x => x.Codpos)
+            .Add("Provincia.Nombre", x => x.Provincia!.Nombre)
+            .Add(nameof(Inspect.Telefo), x => x.Telefo);
+
+        public Task<(List<Inspect> Items, int TotalCount)> SearchPagedAsync(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+        {
+            IQueryable<Inspect> query = _dbContext.Inspects
+                .AsNoTracking()
+                .Include(x => x.Provincia);
+
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                query = query.Where(filtro);
+            }
+
+            return query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
+        }
+
+        public async Task<List<Inspect>> LimitadosFiltrados(int skip, int take, string filtro = null)
         {
             try
             {

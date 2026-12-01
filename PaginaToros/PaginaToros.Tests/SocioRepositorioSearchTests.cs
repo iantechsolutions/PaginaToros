@@ -110,6 +110,28 @@ public class SocioRepositorioSearchTests
     }
 
     [Fact]
+    public async Task SearchPagedAsync_FechaDeCreacionDescendente_EsElMismoOrdenQueElInicial()
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+        SeedInactivo(scope.Context);
+        // Mismo FECING (o sin FECING): desempata FCH_USU, como en el orden por defecto.
+        scope.Context.Socios.AddRange(
+            new Socio { Id = 4, Scod = "0004", Codpos2 = "1004", Nombre = "Cuatro", Criador = "S", Fecing = new DateTime(2024, 1, 1), FchUsu = new DateTime(2024, 1, 1) },
+            new Socio { Id = 5, Scod = "0005", Codpos2 = "1005", Nombre = "Cinco", Criador = "S", Fecing = new DateTime(2024, 1, 1), FchUsu = new DateTime(2025, 1, 1) },
+            new Socio { Id = 6, Scod = "0006", Codpos2 = "1006", Nombre = "Seis", Criador = "S", FchUsu = new DateTime(2023, 1, 1) });
+        scope.Context.SaveChanges();
+        scope.Context.ChangeTracker.Clear();
+
+        var repo = new SocioRepositorio(scope.Context);
+        var porDefecto = await repo.SearchPagedAsync(0, 10, null);
+        var porFecha = await repo.SearchPagedAsync(0, 10, sortBy: "Fecing", sortDescending: true);
+
+        Assert.Equal(new[] { 5, 4, 6, 2, 1, 3 }, porDefecto.Items.Select(x => x.Id).ToArray());
+        Assert.Equal(porDefecto.Items.Select(x => x.Id).ToArray(), porFecha.Items.Select(x => x.Id).ToArray());
+    }
+
+    [Fact]
     public async Task SearchPagedAsync_IgnoraColumnasNoPermitidas()
     {
         using var scope = CreateContext();

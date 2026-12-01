@@ -151,6 +151,42 @@ namespace PaginaToros.Server.Controllers
             }
         }
 
+        /// <summary>
+        /// Listado paginado con total real y orden aplicado a todo el conjunto filtrado y
+        /// deduplicado. sortBy admite solo los campos de CertifsemanRepositorio.SortKeys; cualquier
+        /// otro usa el orden de creación. Un socio queda acotado a su razón social activa.
+        /// </summary>
+        [HttpGet]
+        [Route("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var accessContext = await _userSocioContextService.ResolveAsync(User);
+                if (RequiresActiveSocioScope(accessContext) && string.IsNullOrWhiteSpace(accessContext.ActiveSocioCode))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<PagedResponse<CertifsemanDTO>>());
+                }
+
+                var effectiveExpression = RequiresActiveSocioScope(accessContext)
+                    ? AppendFilter(expression, BuildActiveSocioFilter(accessContext.ActiveSocioCode!))
+                    : expression;
+
+                var (items, totalCount) = await _certifsemanRepositorio.SearchPagedAsync(skip, take, effectiveExpression, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<CertifsemanDTO>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<CertifsemanDTO> { Items = _mapper.Map<List<CertifsemanDTO>>(items), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<CertifsemanDTO>> { Exito = 0, Mensaje = ex.Message });
+            }
+        }
+
         [HttpGet]
         [Route("LimitadosFiltradosNoInclude")]
         public async Task<IActionResult> LimitadosFiltradosNoInclude(int skip, int take, string? expression = null)

@@ -494,9 +494,17 @@ namespace PaginaToros.Server.Repositorio.Implementacion
                     ThenBy(ordered, x => x.Nombre, descending),
                     x => x.Prenom,
                     descending),
+                // Empate (o sin FECING) por FCH_USU, como el orden por defecto: "Fecha de creación,
+                // más recientes primero" es exactamente el listado inicial.
                 SortFieldFecing => ThenBy(
-                    ThenBy(ordered, x => x.Fecing.HasValue, true),
-                    x => x.Fecing,
+                    ThenBy(
+                        ThenBy(
+                            ThenBy(ordered, x => x.Fecing.HasValue, true),
+                            x => x.Fecing,
+                            descending),
+                        x => x.FchUsu.HasValue,
+                        true),
+                    x => x.FchUsu,
                     descending),
                 SortFieldPlantel => ThenBy(ordered, x => x.Placod, descending),
                 SortFieldDomicilio => ThenBy(ordered, x => x.Direcc1, descending),

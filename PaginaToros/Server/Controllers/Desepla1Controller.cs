@@ -114,6 +114,42 @@ namespace PaginaToros.Server.Controllers
             }
         }
 
+        /// <summary>
+        /// Listado paginado (una fila por declaración) con total y orden aplicado a todo el conjunto
+        /// filtrado. sortBy admite solo los campos de Desepla1Repositorio.Orden; cualquier otro usa el
+        /// orden por fecha de declaración. A diferencia de LimitadosFiltrados, la página respeta ese
+        /// orden (no se reordena por número de declaración). Un socio queda acotado a su razón social.
+        /// </summary>
+        [HttpGet("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var accessContext = await _userSocioContextService.ResolveAsync(User);
+                if (RequiresActiveSocioScope(accessContext) && string.IsNullOrWhiteSpace(accessContext.ActiveSocioCode))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<PagedResponse<Desepla1DTO>>());
+                }
+
+                var effectiveExpression = RequiresActiveSocioScope(accessContext)
+                    ? AppendFilter(expression, BuildActiveSocioFilter(accessContext.ActiveSocioCode!))
+                    : expression;
+
+                var (items, totalCount) = await _Desepla1Repositorio.SearchPagedAsync(skip, take, effectiveExpression, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<Desepla1DTO>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<Desepla1DTO> { Items = _mapper.Map<List<Desepla1DTO>>(items), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<Desepla1DTO>> { Exito = 0, Mensaje = ex.Message });
+            }
+        }
+
         [HttpGet("LimitadosFiltrados")]
         public async Task<IActionResult> LimitadosFiltrados(int skip, int take, string? expression = null)
         {

@@ -96,17 +96,26 @@
         </button>
     </PageHeader>
 
-    @if (oRespuesta.List != null)
+    <PageToolbar>
+        <SortSelector Sort="sort" OnChange="OnSortChanged" />
+    </PageToolbar>
+
+    @if (pagina.Items != null)
     {
         <div class="tablacontent pt-grid">
-              <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading="isLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+              <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                             Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                            Count="cantidad" Data="@oRespuesta.List" TItem="Solici1DTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                            Count="pagina.Count" Data="@pagina.Items" TItem="Solici1DTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
    
             <Columns>
-                    <RadzenDataGridColumn TItem="Solici1DTO" Property="Nrosol" Title="Nro Solicitud" Width="21.7%" />
-                    <RadzenDataGridColumn TItem="Solici1DTO" Property="Establecimiento.Socio.Nombre" Title="Socio" Width="21.7%"/>
+                    <RadzenDataGridColumn TItem="Solici1DTO" Property="Nrosol" Title="Nro Solicitud" Width="21.7%">
+                        <HeaderTemplate><SortableHeader Sort="sort" Field="Nrosol" Title="Nro Solicitud" OnChange="OnSortChanged" /></HeaderTemplate>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="Solici1DTO" Property="Establecimiento.Socio.Nombre" Title="Socio" Width="21.7%">
+                        <HeaderTemplate><SortableHeader Sort="sort" Field="Establecimiento.Socio.Nombre" Title="Socio" OnChange="OnSortChanged" /></HeaderTemplate>
+                    </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="Solici1DTO" Property="Fecsol" Title="Fecha De Solicitud" Width="21.7%">
+                        <HeaderTemplate><SortableHeader Sort="sort" Field="Fecsol" Title="Fecha De Solicitud" OnChange="OnSortChanged" /></HeaderTemplate>
                         <Template Context="data">
                             @if (data.Fecsol.HasValue)
                             {
@@ -117,6 +126,7 @@
                         </Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="Solici1DTO" Property="Fecins" Title="Fecha De Autorización" Width="21.7%">
+                        <HeaderTemplate><SortableHeader Sort="sort" Field="Fecins" Title="Fecha De Autorización" OnChange="OnSortChanged" /></HeaderTemplate>
                     <Template Context="data">
                         @if (data.Fecins.HasValue)
                         {
@@ -164,7 +174,11 @@
             <FilterToggle Active="allowFiltering" OnToggle="CambiarModoFiltro" />
         </PageHeader>
 
-        @if (oRespuesta.List != null)
+        <PageToolbar>
+            <SortSelector Sort="sort" OnChange="OnSortChanged" />
+        </PageToolbar>
+
+        @if (pagina.Items != null)
         {
             <section class="solicitud-pasos" aria-label="Cómo pedir una inspección">
                 <div class="solicitud-paso">
@@ -202,13 +216,16 @@
             </section>
 
             <div class="tablacontent pt-grid">
-                <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading="isLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+                <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                                 Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                                Count="cantidad" Data="@oRespuesta.List" TItem="Solici1DTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                                Count="pagina.Count" Data="@pagina.Items" TItem="Solici1DTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
 
                     <Columns>
-                        <RadzenDataGridColumn TItem="Solici1DTO" Property="Nrosol" Title="Nro Solicitud" Width="21.7%" />
+                        <RadzenDataGridColumn TItem="Solici1DTO" Property="Nrosol" Title="Nro Solicitud" Width="21.7%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Nrosol" Title="Nro Solicitud" OnChange="OnSortChanged" /></HeaderTemplate>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="Solici1DTO" Property="Fecsol" Title="Fecha De Solicitud" Width="21.7%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Fecsol" Title="Fecha De Solicitud" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @if (data.Fecsol.HasValue)
                                 {
@@ -220,6 +237,7 @@
                             </Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="Solici1DTO" Property="Fecins" Title="Fecha De Autorización" Width="21.7%">
+                            <HeaderTemplate><SortableHeader Sort="sort" Field="Fecins" Title="Fecha De Autorización" OnChange="OnSortChanged" /></HeaderTemplate>
                             <Template Context="data">
                                 @if (data.Fecins.HasValue)
                                 {
@@ -256,37 +274,65 @@
     public RadzenDataGrid<Solici1DTO>? grid;
     int currentPage;
     bool allowFiltering = false;
-    // bool isLoading = false;
     int socioId;
-    Respuesta<List<Solici1DTO>> oRespuesta = new Respuesta<List<Solici1DTO>>();
-    int cantidad;
-    bool isLoading = false;
     bool cargando = false;
     bool esSocio = false;
-    protected override async Task OnInitializedAsync()
+    readonly PagedGridLoader<Solici1DTO> pagina = new();
+
+    // Orden inicial: la fecha de solicitud más reciente primero. Los campos coinciden con la
+    // Property de cada columna y con Solici1Controller.Orden.
+    ListSort sort = CrearOrden(esSocio: false);
+
+    static ListSort CrearOrden(bool esSocio)
     {
-        await Get();
-    }
-    async Task Get()
-    {
-        esSocio = await UserHasRole("Socio");
+        var campos = new List<SortField>
+        {
+            new("Fecsol", "Fecha de solicitud", SortValueKind.Date),
+            new("Fecins", "Fecha de autorización", SortValueKind.Date),
+            new("Nrosol", "Nro solicitud", SortValueKind.Number),
+        };
         if (!esSocio)
         {
-            var c = await _solici1Servicio.CantidadTotal();
-            cantidad = c.List;
-            oRespuesta = await _solici1Servicio.Lista(0, 15);
-            LogSolicitudesSinSocio("Get admin", oRespuesta.List);
-            StateHasChanged();
-        }
-        else
-        {
-            socioId = await CurrentUserHelper.GetCurrentSocioIdAsync(AuthenticationStateProvider, Http) ?? 0;
-            oRespuesta = await _solici1Servicio.LimitadosFiltrados(0, 0, string.Empty);
-            cantidad = oRespuesta.List.Count;
-            LogSolicitudesSinSocio("Get socio", oRespuesta.List);
+            campos.Add(new("Establecimiento.Socio.Nombre", "Socio", SortValueKind.Text));
         }
 
+        return new ListSort(campos, defaultKey: "Fecsol", defaultDescending: true);
     }
+    protected override async Task OnInitializedAsync()
+    {
+        esSocio = await UserHasRole("Socio");
+        if (esSocio)
+        {
+            sort = CrearOrden(esSocio: true);
+            socioId = await CurrentUserHelper.GetCurrentSocioIdAsync(AuthenticationStateProvider, Http) ?? 0;
+        }
+
+        await CargarPagina(0, 15, null);
+    }
+
+    // Paginado, filtrado y ordenado en el servidor; a un socio el servidor lo acota a su razón social.
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    async Task CargarPagina(int skip, int top, string? filtro)
+    {
+        await pagina.LoadAsync(
+            () => _solici1Servicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar las solicitudes. {mensaje}", SweetAlertIcon.Error));
+        LogSolicitudesSinSocio($"CargarPagina skip={skip} top={top}", pagina.Items);
+    }
+
+    Task OnSortChanged() => PagedGridLoader<Solici1DTO>.ReloadFromStartAsync(grid);
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
+    {
+        if (grid != null)
+        {
+            await grid.Reload();
+        }
+    }
+
     private async Task<bool> UserHasRole(string role)
     {
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
@@ -305,7 +351,6 @@
         await grid.Reload();
         if (response)
         {
-            oRespuesta.List.Remove(oRespuesta.List.Where(x => x.Id == id).FirstOrDefault());
             if (currentPage >= grid.Count / grid.PageSize && grid.Count != 0)
             {
                 await grid.GoToPage(currentPage - 1);
@@ -364,8 +409,7 @@
                 }
                 else
                 {
-                    await Get();
-                    await grid.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -389,43 +433,10 @@
             }
             else
             {
-                await Get();
-                await grid.GoToPage(currentPage);
+                await Refrescar();
             }
         }
     }
-    async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
-        // If the current user is Socio, load only their solicitudes
-        if (await UserHasRole("Socio"))
-        {
-            if (socioId <= 0)
-            {
-                socioId = await CurrentUserHelper.GetCurrentSocioIdAsync(AuthenticationStateProvider, Http) ?? 0;
-            }
-
-            oRespuesta = await _solici1Servicio.LimitadosFiltrados(0, 0, string.Empty);
-            cantidad = oRespuesta.List?.Count ?? 0;
-        }
-        else
-        {
-            if (!string.IsNullOrEmpty(args.Filter))
-            {
-                oRespuesta = await _solici1Servicio.LimitadosFiltrados(args.Skip.Value, args.Top.Value, args.Filter);
-                LogSolicitudesSinSocio($"LoadData filtrado ({args.Filter})", oRespuesta.List);
-                // oRespuesta.List = oRespuesta.List.Where(args.Filter)
-            }
-            else
-            {
-                oRespuesta = await _solici1Servicio.Lista(args.Skip.Value, args.Top.Value);
-                LogSolicitudesSinSocio($"LoadData page skip={args.Skip} top={args.Top}", oRespuesta.List);
-            }
-        }
-
-        isLoading = false;
-    }
-
     void LogSolicitudesSinSocio(string origen, List<Solici1DTO>? solicitudes)
     {
         if (solicitudes == null || solicitudes.Count == 0)
@@ -507,7 +518,7 @@
                 return;
             }
 
-            await OnInitializedAsync();
+            await Refrescar();
 
             await Swal.FireAsync(new SweetAlertOptions
                 {

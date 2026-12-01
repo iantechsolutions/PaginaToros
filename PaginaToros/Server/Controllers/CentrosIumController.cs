@@ -74,6 +74,31 @@ namespace PaginaToros.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, _ResponseDTO);
             }
         }
+        /// <summary>
+        /// Listado paginado con total y orden aplicado a todo el conjunto filtrado. sortBy admite
+        /// solo los campos de CentrosiumRepositorio.Orden; cualquier otro usa el orden por defecto.
+        /// </summary>
+        [HttpGet]
+        [Route("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var (items, totalCount) = await _CentrosiumRepositorio.SearchPagedAsync(skip, take, expression, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<CentrosiumDTO>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<CentrosiumDTO> { Items = _mapper.Map<List<CentrosiumDTO>>(items), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<CentrosiumDTO>> { Exito = 0, Mensaje = ex.Message });
+            }
+        }
+
         [HttpGet]
         [Route("LimitadosFiltrados")]
         public async Task<IActionResult> LimitadosFiltrados(int skip, int take, string? expression = null)

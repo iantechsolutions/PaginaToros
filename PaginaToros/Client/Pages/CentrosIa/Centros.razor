@@ -34,19 +34,27 @@
     </button>
 </PageHeader>
 
+<PageToolbar>
+    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+</PageToolbar>
 
-
-@if (oRespuesta.List != null)
+@if (pagina.Items != null)
 {
 
     <div class="tablacontent pt-grid">
-        <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading=@isLoading AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+        <RadzenDataGrid AllowFiltering="allowFiltering" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                         Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                        Count="cantotal" Data="@oRespuesta.List" LoadData="LoadData" TItem="CentrosiumDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                        Count="pagina.Count" Data="@pagina.Items" LoadData="LoadData" TItem="CentrosiumDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
             <Columns>
-                <RadzenDataGridColumn TItem="CentrosiumDTO" Property="Nrocen" Title="Nro de centro" Width="28.7%" />
-                <RadzenDataGridColumn TItem="CentrosiumDTO" Property="Nombre" Title="Nombre" Width="28.7%" />
-                <RadzenDataGridColumn TItem="CentrosiumDTO" Property="NroCSayg" Title="Nro Secretaria Agric. y Ganaderia" Width="42.3%" />
+                <RadzenDataGridColumn TItem="CentrosiumDTO" Property="Nrocen" Title="Nro de centro" Width="28.7%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Nrocen" Title="Nro de centro" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="CentrosiumDTO" Property="Nombre" Title="Nombre" Width="28.7%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Nombre" Title="Nombre" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="CentrosiumDTO" Property="NroCSayg" Title="Nro Secretaria Agric. y Ganaderia" Width="42.3%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="NroCSayg" Title="Nro Secretaria Agric. y Ganaderia" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="CentrosiumDTO" Property="" Title="" Filterable="false" Width="3.33%">
                     <Template Context="data">
                         <button class="btn" position="absolute" title="Editar Establecimiento" @onclick="() => add(data.Id)"><FeatherEdit Size="16" Color="green" /></button>
@@ -78,35 +86,43 @@ else
     [CascadingParameter] public IModalService Modal { get; set; } = default!;
     public RadzenDataGrid<CentrosiumDTO>? grid;
     int currentPage;
-    int cantotal;
-    bool isLoading = false;
     public bool allowFiltering = false;
-    public Respuesta<List<CentrosiumDTO>> oRespuesta = new Respuesta<List<CentrosiumDTO>>();
-    protected override async Task OnInitializedAsync()
-    {
-        var authState = await AuthenticationStateProvider
-            .GetAuthenticationStateAsync();
-        var user = authState.User;
-        var userName = user.Identity.Name;
-        foreach (var claim in user.Claims)
+    readonly PagedGridLoader<CentrosiumDTO> pagina = new();
+
+    // Orden inicial: el último centro cargado primero (no hay fecha de alta confiable). Los campos
+    // coinciden con la Property de cada columna y con CentrosiumRepositorio.Orden.
+    readonly ListSort sort = new(
+        new[]
         {
-            if (claim.Type == "SocioId")
-            {
-                var usuarioId = claim.Value;
-                Console.WriteLine(usuarioId);
-            }
+            new SortField("Id", "Orden de carga", SortValueKind.Date, "Primeros cargados primero", "Últimos cargados primero"),
+            new SortField("Nrocen", "Nro de centro", SortValueKind.Number),
+            new SortField("Nombre", "Nombre", SortValueKind.Text),
+            new SortField("NroCSayg", "Nro Secretaría Agric. y Ganadería", SortValueKind.Number),
+        },
+        defaultKey: "Id",
+        defaultDescending: true);
 
-        }
+    protected override Task OnInitializedAsync() => CargarPagina(0, 15, null);
 
-        await Get();
-    }
-    async Task Get()
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    Task CargarPagina(int skip, int top, string? filtro)
+        => pagina.LoadAsync(
+            () => _centrosiumServicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar los centros. {mensaje}", SweetAlertIcon.Error));
+
+    Task OnSortChanged() => PagedGridLoader<CentrosiumDTO>.ReloadFromStartAsync(grid);
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
     {
-        oRespuesta = await _centrosiumServicio.Lista(0,15);
-        var can = await _centrosiumServicio.CantidadTotal();
-        cantotal = can.List;
-        StateHasChanged();
+        if (grid != null)
+        {
+            await grid.Reload();
+        }
     }
+
     public void CambiarModoFiltro()
     {
         allowFiltering = !allowFiltering;
@@ -120,8 +136,6 @@ else
         await grid.Reload();
         if (response)
         {
-            oRespuesta.List.Remove(oRespuesta.List.Where(x => x.Id == id).FirstOrDefault());
-
             if (currentPage >= grid.Count / grid.PageSize && grid.Count != 0)
             {
                 await grid.GoToPage(currentPage - 1);
@@ -181,8 +195,7 @@ else
                 }
                 else
                 {
-                    await Get();
-                    await grid.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -206,26 +219,9 @@ else
             }
             else
             {
-                await Get();
-                await grid.GoToPage(currentPage);
+                await Refrescar();
             }
         }
-    }
-
-    async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
-        if (!string.IsNullOrEmpty(args.Filter))
-        {
-            oRespuesta = await _centrosiumServicio.LimitadosFiltrados(args.Skip.Value, args.Top.Value, args.Filter);
-            // oRespuesta.List = oRespuesta.List.Where(args.Filter)
-        }
-        else
-        {
-            oRespuesta = await _centrosiumServicio.Lista(args.Skip.Value, args.Top.Value);
-        }
-
-        isLoading = false;
     }
 
     // async Task gotoinfo(int id)

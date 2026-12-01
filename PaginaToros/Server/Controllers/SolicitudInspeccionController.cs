@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PaginaToros.Server.Context;
 using PaginaToros.Server.Repositorio.Contrato;
 using PaginaToros.Server.Services;
+using PaginaToros.Server.Utilidades;
 using PaginaToros.Shared.Models;
 using PaginaToros.Shared.Models.Response;
 using System.Linq.Dynamic.Core;
@@ -120,6 +121,53 @@ namespace PaginaToros.Server.Controllers
                     List = 0
                 };
                 return StatusCode(StatusCodes.Status500InternalServerError, response);
+            }
+        }
+
+        // Campos ordenables del listado (SearchPaged): coinciden con la Property de las columnas de
+        // Client/Pages/Inspecciones/SolicitudesInspeccion.razor. Por defecto, la fecha de solicitud
+        // más reciente primero (FECSOL siempre está cargada).
+        public static readonly SortMap<Solici1> Orden = new SortMap<Solici1>(x => x.Id, nameof(Solici1.Fecsol), defaultDescending: true)
+            .Add(nameof(Solici1.Fecsol), x => x.Fecsol)
+            .Add(nameof(Solici1.Fecins), x => x.Fecins)
+            .AddNumericText(nameof(Solici1.Nrosol), x => x.Nrosol)
+            .Add("Establecimiento.Socio.Nombre", x => x.Establecimiento!.Socio!.Nombre);
+
+        /// <summary>
+        /// Listado paginado con total y orden aplicado a todo el conjunto filtrado. sortBy admite
+        /// solo los campos de <see cref="Orden"/>; cualquier otro usa el orden por defecto. Un socio
+        /// queda acotado a las solicitudes de los establecimientos de su razón social activa.
+        /// </summary>
+        [HttpGet]
+        [Route("SearchPaged")]
+        public async Task<IActionResult> SearchPaged(int skip, int take, string? expression = null, string? sortBy = null, bool sortDescending = true)
+        {
+            try
+            {
+                var accessContext = await _userSocioContextService.ResolveAsync(User);
+                if (RequiresActiveSocioScope(accessContext) && string.IsNullOrWhiteSpace(accessContext.ActiveSocioCode))
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, BuildForbiddenResponse<PagedResponse<Solici1DTO>>());
+                }
+
+                var query = ApplyActiveSocioScope(QuerySolicitudes(includeRelations: true), accessContext).AsNoTracking();
+                if (!string.IsNullOrWhiteSpace(expression))
+                {
+                    query = query.Where(expression);
+                }
+
+                var (items, totalCount) = await query.ToSortedPageAsync(Orden, skip, take, sortBy, sortDescending);
+
+                return StatusCode(StatusCodes.Status200OK, new Respuesta<PagedResponse<Solici1DTO>>
+                {
+                    Exito = 1,
+                    Mensaje = "Exito",
+                    List = new PagedResponse<Solici1DTO> { Items = _mapper.Map<List<Solici1DTO>>(items), TotalCount = totalCount }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new Respuesta<PagedResponse<Solici1DTO>> { Exito = 0, Mensaje = ex.Message });
             }
         }
 

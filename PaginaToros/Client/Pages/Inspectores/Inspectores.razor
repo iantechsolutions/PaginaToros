@@ -31,24 +31,39 @@
     </button>
 </PageHeader>
 
+<PageToolbar>
+    <SortSelector Sort="sort" OnChange="OnSortChanged" />
+</PageToolbar>
 
-
-
-@if (oRespuesta.List != null)
+@if (pagina.Items != null)
 {
 
     <div class="tablacontent pt-grid">
-        <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading="isLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
+        <RadzenDataGrid AllowFiltering="allowFiltering" LoadData="LoadData" IsLoading="pagina.IsLoading" AllowColumnResize="true" AllowAllowAlternatingRows="true" FilterMode="FilterMode.Simple" AllowSorting="false" PageSize="15"
                         Density="Density.Compact" AllowPaging="true" ShowPagingSummary="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @ref="grid"
-                        Count="cantidad" Data="@oRespuesta.List" TItem="InspectDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
+                        Count="pagina.Count" Data="@pagina.Items" TItem="InspectDTO" ColumnWidth="3.33%" LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center">
             <Columns>
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Icod" Title="Codigo de Inspector" Width="3.6%" />
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Nombre" Title="Nombre" Width="7.34%" />
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Direcc" Title="Direccion" Width="6.6%" />
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Locali" Title="Localidad" Width="4.6%" />
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Codpos" Title="Codigo Postal" Width="4.6%" />
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Provincia.Nombre" Title="Provincia" Width="5%" />
-                <RadzenDataGridColumn TItem="InspectDTO" Property="Telefo" Title="Telefono" Width="5%" />
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Icod" Title="Codigo de Inspector" Width="3.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Icod" Title="Codigo de Inspector" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Nombre" Title="Nombre" Width="7.34%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Nombre" Title="Nombre" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Direcc" Title="Direccion" Width="6.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Direcc" Title="Direccion" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Locali" Title="Localidad" Width="4.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Locali" Title="Localidad" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Codpos" Title="Codigo Postal" Width="4.6%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Codpos" Title="Codigo Postal" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Provincia.Nombre" Title="Provincia" Width="5%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Provincia.Nombre" Title="Provincia" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InspectDTO" Property="Telefo" Title="Telefono" Width="5%">
+                    <HeaderTemplate><SortableHeader Sort="sort" Field="Telefo" Title="Telefono" OnChange="OnSortChanged" /></HeaderTemplate>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InspectDTO" Property="" Title="" Filterable="false" Width="3.33%">
                     <Template Context="data">
                         <button class="btn" position="absolute" title="Editar Establecimiento" @onclick="() => add(data.Id)"><FeatherEdit Size="16" Color="green" /></button>
@@ -80,22 +95,47 @@ else
     [CascadingParameter] public IModalService Modal { get; set; } = default!;
     public RadzenDataGrid<InspectDTO>? grid;
     int currentPage;
-    int cantidad;
-    bool isLoading;
     public bool allowFiltering = false;
-    public Respuesta<List<InspectDTO>> oRespuesta = new Respuesta<List<InspectDTO>>();
-    protected override async Task OnInitializedAsync()
+    readonly PagedGridLoader<InspectDTO> pagina = new();
+
+    // Orden inicial: el último inspector cargado primero (no hay fecha de alta confiable). Los campos
+    // coinciden con la Property de cada columna y con InspectRepositorio.Orden.
+    readonly ListSort sort = new(
+        new[]
+        {
+            new SortField("Id", "Orden de carga", SortValueKind.Date, "Primeros cargados primero", "Últimos cargados primero"),
+            new SortField("Icod", "Código de inspector", SortValueKind.Number),
+            new SortField("Nombre", "Nombre", SortValueKind.Text),
+            new SortField("Direcc", "Dirección", SortValueKind.Text),
+            new SortField("Locali", "Localidad", SortValueKind.Text),
+            new SortField("Codpos", "Código postal", SortValueKind.Text),
+            new SortField("Provincia.Nombre", "Provincia", SortValueKind.Text),
+            new SortField("Telefo", "Teléfono", SortValueKind.Text),
+        },
+        defaultKey: "Id",
+        defaultDescending: true);
+
+    protected override Task OnInitializedAsync() => CargarPagina(0, 15, null);
+
+    Task LoadData(LoadDataArgs args) => CargarPagina(args.Skip ?? 0, args.Top ?? 15, args.Filter);
+
+    Task CargarPagina(int skip, int top, string? filtro)
+        => pagina.LoadAsync(
+            () => _inspectServicio.SearchPaged(skip, top, filtro, sort.Key, sort.Descending),
+            StateHasChanged,
+            mensaje => Swal.FireAsync("Error", $"No se pudieron cargar los inspectores. {mensaje}", SweetAlertIcon.Error));
+
+    Task OnSortChanged() => PagedGridLoader<InspectDTO>.ReloadFromStartAsync(grid);
+
+    // Recarga después de editar, eliminar o agregar, conservando la página.
+    async Task Refrescar()
     {
-        await Get();
+        if (grid != null)
+        {
+            await grid.Reload();
+        }
     }
-    async Task Get()
-    {
-        
-        var ca = await _inspectServicio.CantidadTotal();
-        cantidad = ca.List;
-        oRespuesta = await _inspectServicio.Lista(0, cantidad);
-        StateHasChanged();
-    }
+
     public void CambiarModoFiltro()
     {
         allowFiltering = !allowFiltering;
@@ -109,8 +149,6 @@ else
         await grid.Reload();
         if (response)
         {
-            oRespuesta.List.Remove(oRespuesta.List.Where(x => x.Id == id).FirstOrDefault());
-
             if (currentPage >= grid.Count / grid.PageSize && grid.Count != 0)
             {
                 await grid.GoToPage(currentPage - 1);
@@ -170,8 +208,7 @@ else
                 }
                 else
                 {
-                    await Get();
-                    await grid.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch (Exception ex)
@@ -196,8 +233,7 @@ else
                 }
                 else
                 {
-                    await Get();
-                    await grid.GoToPage(currentPage);
+                    await Refrescar();
                 }
             }
             catch(Exception ex)
@@ -227,25 +263,8 @@ else
          }
          else
          {
-             await Get();
-             await grid.GoToPage(currentPage);
+             await Refrescar();
          }
      }
 
-     async Task LoadData(LoadDataArgs args)
-    {
-        isLoading = true;
-        if (!string.IsNullOrEmpty(args.Filter))
-        {
-            oRespuesta = await _inspectServicio.LimitadosFiltrados(args.Skip.Value, args.Top.Value, args.Filter);
-            // oRespuesta.List = oRespuesta.List.Where(args.Filter)
-        }
-        else
-        {
-            oRespuesta = await _inspectServicio.Lista(args.Skip.Value, args.Top.Value);
-
-        }
-
-        isLoading = false;
-    }
 }

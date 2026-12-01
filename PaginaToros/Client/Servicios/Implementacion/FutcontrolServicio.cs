@@ -2,6 +2,7 @@
 using PaginaToros.Shared.Models;
 using PaginaToros.Shared.Models.Response;
 using System.Net.Http.Json;
+using PaginaToros.Client.Servicios;
 
 namespace PaginaToros.Client.Servicios.Implementacion
 {
@@ -28,6 +29,9 @@ namespace PaginaToros.Client.Servicios.Implementacion
             var result = await _http.GetFromJsonAsync<Respuesta<List<FutcontrolDTO>>>($"api/Futcontrol/LimitadosFiltrados?skip={skip}&take={take}&expression={filter}");
             return result;
         }
+
+        public Task<Respuesta<PagedResponse<FutcontrolDTO>>> SearchPaged(int skip, int take, string? filtro, string? sortBy, bool sortDescending)
+            => _http.GetPageAsync<FutcontrolDTO>("api/Futcontrol/SearchPaged", skip, take, filtro, sortBy, sortDescending);
 
         public async Task<Respuesta<List<FutcontrolDTO>>> GetBySocioCod(string socioCod)
         { 
