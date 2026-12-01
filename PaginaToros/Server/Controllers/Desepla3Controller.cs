@@ -340,6 +340,7 @@ namespace PaginaToros.Server.Controllers
                     _Desepla3ParaEditar.Hasta = _Desepla3.Hasta;
                     _Desepla3ParaEditar.Tatpart = _Desepla3.Tatpart;
                     _Desepla3ParaEditar.Hardb = _Desepla3.Hardb;
+                    _Desepla3ParaEditar.CertifId = _Desepla3.CertifId;
 
                     bool respuesta = await _Desepla3Repositorio.Editar(_Desepla3ParaEditar);
 

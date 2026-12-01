@@ -729,6 +729,10 @@ namespace PaginaToros.Server.Context
 
                 entity.Property(e => e.Cantv).HasColumnName("CANTV");
 
+                entity.Property(e => e.CertifId)
+                    .HasColumnType("int(11)")
+                    .HasColumnName("CERTIF_ID");
+
                 entity.Property(e => e.Desde)
                     .HasMaxLength(10)
                     .HasColumnName("DESDE");

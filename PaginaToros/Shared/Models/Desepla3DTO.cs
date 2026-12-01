@@ -15,5 +15,9 @@ namespace PaginaToros.Shared.Models
         public string? Desde { get; set; }
         public string? Hasta { get; set; }
         public string? Apodo { get; set; }
+        // Certificado de semen (CERTIFSEMEN.ID) del que salen las dosis de una
+        // línea de inseminación. Null en toros y en líneas anteriores a 2026-12,
+        // que se resuelven por HBA (Hardb).
+        public int? CertifId { get; set; }
     }
 }

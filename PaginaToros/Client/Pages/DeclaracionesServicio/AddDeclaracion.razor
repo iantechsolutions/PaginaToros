@@ -567,10 +567,7 @@ else if (socios.Count > 0)
                             <Columns>
                                 <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="9%">
                                     <Template Context="data">
-                                        @{
-                                            var cert = certificados.FirstOrDefault(x => string.Equals(T(x.Hba), T(data.original.Hardb), StringComparison.OrdinalIgnoreCase));
-                                        }
-                                        @(cert?.NomDad ?? "-")
+                                        @(FindCertificado(data.original)?.NomDad ?? "-")
                                     </Template>
                                 </RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="7.34%">
@@ -586,7 +583,7 @@ else if (socios.Count > 0)
 
                                 <RadzenDataGridColumn TItem="Desepla3Data" Title="Dosis Reman" Width="5%">
                                     <Template Context="data">
-                                        @GetDosisRemanDisplay(data?.original?.Hardb)
+                                        @GetDosisRemanDisplay(data?.original)
                                     </Template>
                                 </RadzenDataGridColumn>
 
@@ -801,7 +798,8 @@ else
             Servicio = s.Servicio,
             Desde = s.Desde,
             Hasta = s.Hasta,
-            Apodo = s.Apodo
+            Apodo = s.Apodo,
+            CertifId = s.CertifId
         };
 
 
@@ -938,6 +936,16 @@ else
 
                     if (string.Equals(desepla.Tipo, "insem", StringComparison.OrdinalIgnoreCase))
                     {
+                        // Líneas guardadas antes de CERTIF_ID: se resuelven por HBA igual que
+                        // cuando se descontó su stock, y se fija el certificado en ambas copias
+                        // para que el uso inicial y el actual se comparen por el mismo Id.
+                        if (!desepla.CertifId.HasValue)
+                        {
+                            var legacyId = FindCertificadoPorHba(desepla.Hardb)?.Id;
+                            desepla.CertifId = legacyId;
+                            data.original.CertifId = legacyId;
+                            Log($"Linea insem sin CertifId | HBA={Q(desepla.Hardb)} -> certId={legacyId?.ToString() ?? "<sin resolver>"}");
+                        }
                         certificadosSeleccionados.Add(data);
                     }
                     else
@@ -1075,42 +1083,65 @@ else
     Dictionary<string, string> errors = new();
     Dictionary<string, string> warnings = new();
 
-    // Construye un mapa HBA -> dosis totales usadas en la declaración
-    Dictionary<string, int> BuildUsoPorCert(IEnumerable<Desepla3DTO> items, double multiplicador)
+    // Certificado del que salen las dosis de una línea de inseminación. Las líneas
+    // nuevas lo guardan en CertifId; las anteriores a esa columna solo tienen el HBA
+    // y se resuelven como siempre (primer certificado del socio con ese HBA).
+    private CertifsemanDTO? FindCertificado(Desepla3DTO? linea)
     {
-        return items
-            .Where(x => IsDetalleInseminacion(x.Tipo))
-            .GroupBy(x => (x.Hardb ?? string.Empty).Trim())
-            .ToDictionary(
-                g => g.Key,
-                g => g.Sum(d => DosisNecesarias(d.Cantv, multiplicador))
-            );
+        if (linea == null) return null;
+        if (linea.CertifId is int id && id > 0)
+            return certificados.FirstOrDefault(c => c.Id == id);
+        return FindCertificadoPorHba(linea.Hardb);
     }
 
-    Dictionary<string, int> BuildUsoPorCertFromSelected(IEnumerable<Desepla3Data> items, double multiplicador)
+    private CertifsemanDTO? FindCertificadoPorHba(string? hba)
     {
-        return items
-            .Where(x => x.original != null && IsDetalleInseminacion(x.original.Tipo) && !string.IsNullOrWhiteSpace(x.original.Hardb))
-            .GroupBy(x => (x.original.Hardb ?? string.Empty).Trim())
-            .ToDictionary(
-                g => g.Key,
-                g => g.Sum(d => DosisNecesarias(d.original.Cantv, multiplicador))
-            );
+        var h = T(hba);
+        if (string.IsNullOrWhiteSpace(h)) return null;
+        return certificados.FirstOrDefault(x => string.Equals(T(x.Hba), h, StringComparison.OrdinalIgnoreCase));
     }
 
-    private int GetDosisRemanDisplay(string? hba)
-    {
-        if (string.IsNullOrWhiteSpace(hba)) return 0;
+    private int? GetCertifIdLinea(Desepla3DTO? linea)
+        => linea?.CertifId is int id && id > 0 ? id : FindCertificado(linea)?.Id;
 
-        var cert = certificados.FirstOrDefault(x => string.Equals(T(x.Hba), T(hba), StringComparison.OrdinalIgnoreCase));
-        var baseStock = cert?.NrDosi ?? 0;
+    // Dosis usadas por certificado (CERTIFSEMEN.ID). Las líneas cuyo certificado no
+    // se puede resolver se devuelven aparte, agrupadas por HBA, para avisar.
+    Dictionary<int, int> BuildUsoPorCertificado(IEnumerable<Desepla3DTO> items, double multiplicador, out Dictionary<string, int> sinCertificado)
+    {
+        var uso = new Dictionary<int, int>();
+        sinCertificado = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var linea in items.Where(x => x != null && IsDetalleInseminacion(x.Tipo)))
+        {
+            var dosis = DosisNecesarias(linea.Cantv, multiplicador);
+            var certId = GetCertifIdLinea(linea);
+            if (certId.HasValue)
+            {
+                uso[certId.Value] = (uso.TryGetValue(certId.Value, out var u) ? u : 0) + dosis;
+            }
+            else
+            {
+                var hba = T(linea.Hardb);
+                sinCertificado[hba] = (sinCertificado.TryGetValue(hba, out var s) ? s : 0) + dosis;
+            }
+        }
+
+        return uso;
+    }
+
+    private int GetDosisRemanDisplay(Desepla3DTO? linea)
+    {
+        var cert = FindCertificado(linea);
+        if (cert == null) return 0;
+
+        var baseStock = cert.NrDosi ?? 0;
 
         // Si estamos editando, devolvemos al stock lo usado originalmente por la declaración
         if (_isEdit && deseplasViejos.Count > 0)
         {
             var multPrev = GetMultiplicador(string.IsNullOrWhiteSpace(previousTipoTemp) ? tipoTemp : previousTipoTemp);
-            var usoInicial = BuildUsoPorCert(deseplasViejos, multPrev);
-            if (usoInicial.TryGetValue(hba, out var u))
+            var usoInicial = BuildUsoPorCertificado(deseplasViejos, multPrev, out _);
+            if (usoInicial.TryGetValue(cert.Id, out var u))
             {
                 baseStock += u;
             }
@@ -1118,13 +1149,26 @@ else
 
         // Restamos lo que se está usando ahora en pantalla
         var multActual = GetMultiplicador(tipoTemp);
-        var usoActual = BuildUsoPorCertFromSelected(certificadosSeleccionados, multActual);
-        if (usoActual.TryGetValue(hba, out var a))
+        var usoActual = BuildUsoPorCertificado(certificadosSeleccionados.Where(c => c.original != null).Select(c => c.original), multActual, out _);
+        if (usoActual.TryGetValue(cert.Id, out var a))
         {
             baseStock -= a;
         }
 
         return baseStock < 0 ? 0 : baseStock;
+    }
+
+    // Busca un certificado por Id cuando no está en la lista cargada del socio
+    // (p. ej. una declaración vieja de un certificado que ya no figura).
+    private async Task<CertifsemanDTO?> GetCertificadoByIdAsync(int certId)
+    {
+        var cert = certificados.FirstOrDefault(c => c.Id == certId);
+        if (cert != null) return cert;
+
+        var resp = await _certifsemanServicio.LimitadosFiltradosNoInclude(0, 1, $"Id == {certId}");
+        cert = resp?.List?.FirstOrDefault();
+        if (cert != null) certificados.Add(cert);
+        return cert;
     }
 
     private string CampoLegible(string key) => key switch
@@ -1405,61 +1449,65 @@ else
 
         // --- USO INICIAL (lo que tenía la declaración al cargar)
         //     NOTA: usamos deseplasViejos (traídos de BD). Si estás creando, es lista vacía.
-        var usoInicialPorCert = BuildUsoPorCert(deseplasViejos, multPrevio);
+        var usoInicialPorCert = BuildUsoPorCertificado(deseplasViejos, multPrevio, out var sinCertInicial);
 
         // --- USO ACTUAL (lo que consumen hoy los seleccionados en pantalla)
-        var usoActualPorCert = BuildUsoPorCert(seleccionFinal, multActual);
+        var usoActualPorCert = BuildUsoPorCertificado(seleccionFinal, multActual, out var sinCertActual);
 
-        // --- Union de HBAs para calcular delta
-        var hbAs = new HashSet<string>(usoInicialPorCert.Keys);
-        hbAs.UnionWith(usoActualPorCert.Keys);
-        Log($"Uso certificados | inicialHBAs={usoInicialPorCert.Count} | actualHBAs={usoActualPorCert.Count} | unionHBAs={hbAs.Count}");
+        // --- Union de certificados para calcular delta
+        var certIds = new HashSet<int>(usoInicialPorCert.Keys);
+        certIds.UnionWith(usoActualPorCert.Keys);
+        Log($"Uso certificados | inicial={usoInicialPorCert.Count} | actual={usoActualPorCert.Count} | union={certIds.Count} | sinCertInicial={sinCertInicial.Count} | sinCertActual={sinCertActual.Count}");
+
+        // Líneas viejas cuyo certificado no se pudo resolver: no se toca stock (como antes), solo se avisa.
+        foreach (var hba in sinCertInicial.Keys.Union(sinCertActual.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            var inicial = sinCertInicial.TryGetValue(hba, out var i) ? i : 0;
+            var actual = sinCertActual.TryGetValue(hba, out var a) ? a : 0;
+            if (actual == inicial) continue;
+            Log($"No se encontró certificado en memoria para HBA={Q(hba)}");
+            await Swal.FireAsync("Atención", $"No se encontró certificado para HBA {hba}", SweetAlertIcon.Warning);
+        }
 
         // --- Calcular delta y preparar edición de certificados
         var certificadosAlterados = new List<CertifsemanDTO>();
 
-        foreach (var hba in hbAs)
+        foreach (var certId in certIds)
         {
-            var inicial = usoInicialPorCert.TryGetValue(hba, out var i) ? i : 0;
-            var actual = usoActualPorCert.TryGetValue(hba, out var a) ? a : 0;
+            var inicial = usoInicialPorCert.TryGetValue(certId, out var i) ? i : 0;
+            var actual = usoActualPorCert.TryGetValue(certId, out var a) ? a : 0;
             var delta = actual - inicial; // + = restar del certificado; - = devolver al certificado
 
             if (delta == 0) continue;
 
-            var cert = certificados.FirstOrDefault(x => string.Equals(T(x.Hba), T(hba), StringComparison.OrdinalIgnoreCase));
+            var cert = await GetCertificadoByIdAsync(certId);
             if (cert == null)
             {
-                Log($"No se encontró certificado en memoria para HBA={Q(hba)}");
-                await Swal.FireAsync("Atención", $"No se encontró certificado para HBA {hba}", SweetAlertIcon.Warning);
+                Log($"No se encontró certificado | certId={certId}");
+                await Swal.FireAsync("Atención", $"No se encontró el certificado {certId}", SweetAlertIcon.Warning);
                 continue;
             }
 
             // Simulamos para validar
-            var nuevoNrDosi = cert.NrDosi - delta; // delta positivo resta; delta negativo suma
+            var nuevoNrDosi = (cert.NrDosi ?? 0) - delta; // delta positivo resta; delta negativo suma
             if (nuevoNrDosi < 0)
             {
-                Log($"Stock insuficiente | HBA={Q(hba)} | delta={delta} | actualNrDosi={cert.NrDosi}");
+                Log($"Stock insuficiente | certId={certId} | HBA={Q(cert.Hba)} | delta={delta} | actualNrDosi={cert.NrDosi}");
                 await Swal.FireAsync("Atención",
-                    $"El certificado HBA {hba} no tiene suficientes dosis. " +
-                    $"Intento consumir {delta} y quedan {cert.NrDosi}.",
+                    $"El certificado de {cert.NomDad} (HBA {cert.Hba}) no tiene suficientes dosis. " +
+                    $"Intento consumir {delta} y quedan {cert.NrDosi ?? 0}.",
                     SweetAlertIcon.Warning);
                 return; // aborta el guardado
             }
 
-            // Creamos un "snapshot" para enviar al Editar
             certificadosAlterados.Add(new CertifsemanDTO
                 {
                     Id = cert.Id,
                     NrDosi = nuevoNrDosi,
-
-                    // <<< IMPORTANTE >>>
-                    // Copiá aquí cualquier otro campo NO NULLABLE que tu API espere en Editar
-                    // (si tu Editar hace "update full", envía los mismos valores actuales del cert)
                     Hba = cert.Hba,
                     Tatpart = cert.Tatpart,
                     Nrocri = cert.Nrocri,
                     NomDad = cert.NomDad
-                    // ... lo que corresponda en tu DTO
                 });
         }
 
@@ -1907,7 +1955,7 @@ else
     }
 
     private bool IsCertifSelected(CertifsemanDTO? certif)
-        => certif != null && certificadosSeleccionados.Any(c => string.Equals(T(c.original?.Hardb), T(certif.Hba), StringComparison.OrdinalIgnoreCase));
+        => certif != null && certif.Id > 0 && certificadosSeleccionados.Any(c => GetCertifIdLinea(c.original) == certif.Id);
 
     private async Task ToggleToro(TorosuniDTO? toro)
     {
@@ -1995,16 +2043,17 @@ else
 
     private async Task ToggleCertif(CertifsemanDTO? certif)
     {
-        if (certif == null || string.IsNullOrWhiteSpace(certif.Hba))
+        // Cada línea se identifica por el certificado (Id), no por el HBA: hay
+        // certificados sin HBA y varias cargas del mismo toro con el mismo HBA.
+        if (certif == null || certif.Id <= 0)
         {
-            Log("ToggleCertif ignorado (certif null o HBA vacío)");
+            Log("ToggleCertif ignorado (certif null o sin Id)");
             return;
         }
 
-        var existente = certificadosSeleccionados.FirstOrDefault(c => string.Equals(T(c.original?.Hardb), T(certif.Hba), StringComparison.OrdinalIgnoreCase));
-        if (existente != null)
+        if (IsCertifSelected(certif))
         {
-            Log($"ToggleCertif ignorado (ya seleccionado) | HBA={Q(certif.Hba)}");
+            Log($"ToggleCertif ignorado (ya seleccionado) | certId={certif.Id} | HBA={Q(certif.Hba)}");
             return;
         }
 
@@ -2018,13 +2067,14 @@ else
                     Nrodec = nrodec,
                     Tatpart = certif.Tatpart,
                     Tipo = "insem",
-                    Cantv = 0
+                    Cantv = 0,
+                    CertifId = certif.Id
                 },
                 Desde = DateTime.Today,
                 Hasta = DateTime.Today
             }
         );
-        Log($"ToggleCertif ADD | HBA={Q(certif.Hba)} | Nrocri={Q(certif.Nrocri)} | totalCertSel={certificadosSeleccionados.Count}");
+        Log($"ToggleCertif ADD | certId={certif.Id} | HBA={Q(certif.Hba)} | Nrocri={Q(certif.Nrocri)} | totalCertSel={certificadosSeleccionados.Count}");
 
         try { if (gridCertif != null) await gridCertif.Reload(); } catch { }
         await InvokeAsync(StateHasChanged);
@@ -2229,59 +2279,65 @@ else
             Log($"EliminarDeclaracion | detalles encontrados={detalles.Count} | filtro={filtro}");
 
 
-            // 2) Calcular cuántas dosis devolver por HBA (solo líneas de inseminación)
-            var mult = GetMultiplicadorForCode(oDeclaracion.Tipse ?? "");
-            var devolverPorHba = detalles
-                .Where(d => (d.Tipo ?? "").Equals("insem", StringComparison.OrdinalIgnoreCase))
-                .Select(d => new { Detail = d, Hba = (d.Hardb ?? string.Empty).Trim() })
-                .Where(x => !string.IsNullOrWhiteSpace(x.Hba))
-                .GroupBy(x => x.Hba)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.Sum(x => DosisNecesarias(x.Detail.Cantv, mult))
-                );
-            Log($"EliminarDeclaracion | HBAs a devolver={devolverPorHba.Count}");
-
-            // 3) Asegurar certificados en memoria (si está vacío, recargar)
+            // 2) Asegurar certificados en memoria (si está vacío, recargar)
             if (certificados == null || certificados.Count == 0)
             {
                 certificados = await LoadCertificadosForSocioAsync(socioSeleccionado?.Id, oDeclaracion.Nrocri);
             }
 
-            // 4) Restaurar NrDosi por cada HBA involucrado
-            foreach (var kvp in devolverPorHba)
+            // 3) Resolver el certificado de cada línea de inseminación: por CertifId, o por
+            //    HBA en las líneas anteriores a esa columna (como se hacía siempre).
+            var mult = GetMultiplicadorForCode(oDeclaracion.Tipse ?? "");
+            var devolverPorCert = new Dictionary<int, int>();
+            foreach (var d in detalles.Where(d => (d.Tipo ?? "").Equals("insem", StringComparison.OrdinalIgnoreCase)))
             {
-                var hba = kvp.Key;
-                var cantidadADevolver = kvp.Value;
+                var cantidad = DosisNecesarias(d.Cantv, mult);
+                if (cantidad <= 0) continue;
 
-                if (string.IsNullOrWhiteSpace(hba) || cantidadADevolver <= 0) continue;
-
-                var cert = certificados.FirstOrDefault(c => string.Equals(T(c.Hba), hba, StringComparison.OrdinalIgnoreCase));
-                if (cert == null)
+                CertifsemanDTO? cert;
+                if (d.CertifId is int certId && certId > 0)
                 {
-                    var f = BuildCertificadoHbaFilter(hba);
-                    var uno = await _certifsemanServicio.LimitadosFiltradosNoInclude(0, 1, f);
-                    cert = uno.List?.FirstOrDefault();
-                    if (cert != null) certificados.Add(cert);
+                    cert = await GetCertificadoByIdAsync(certId);
+                }
+                else
+                {
+                    var hba = T(d.Hardb);
+                    if (string.IsNullOrWhiteSpace(hba)) continue;
+                    cert = FindCertificadoPorHba(hba);
+                    if (cert == null)
+                    {
+                        var f = BuildCertificadoHbaFilter(hba);
+                        var uno = await _certifsemanServicio.LimitadosFiltradosNoInclude(0, 1, f);
+                        cert = uno.List?.FirstOrDefault();
+                        if (cert != null) certificados.Add(cert);
+                    }
                 }
 
                 if (cert == null)
                 {
-                    await Swal.FireAsync("Atención", $"No se encontró certificado para HBA {hba} al restaurar dosis.", SweetAlertIcon.Warning);
+                    await Swal.FireAsync("Atención", $"No se encontró certificado para HBA {d.Hardb} al restaurar dosis.", SweetAlertIcon.Warning);
                     continue;
                 }
 
-                var nuevo = (cert.NrDosi ?? 0) + cantidadADevolver;
+                devolverPorCert[cert.Id] = (devolverPorCert.TryGetValue(cert.Id, out var v) ? v : 0) + cantidad;
+            }
+            Log($"EliminarDeclaracion | certificados a devolver={devolverPorCert.Count}");
+
+            // 4) Restaurar NrDosi por cada certificado involucrado
+            foreach (var kvp in devolverPorCert)
+            {
+                var cert = certificados.First(c => c.Id == kvp.Key);
+                var nuevo = (cert.NrDosi ?? 0) + kvp.Value;
 
                 var r = await _certifsemanServicio.UpdateNrDosi(cert.Id, nuevo);
                 if (r?.Exito != 1)
                 {
-                    await Swal.FireAsync("Error", r?.Mensaje ?? $"Error al restaurar dosis para HBA {hba}.", SweetAlertIcon.Error);
+                    await Swal.FireAsync("Error", r?.Mensaje ?? $"Error al restaurar dosis para HBA {cert.Hba}.", SweetAlertIcon.Error);
                     return;
                 }
 
                 cert.NrDosi = nuevo;
-                Log($"EliminarDeclaracion | dosis restaurada | certId={cert.Id} | HBA={Q(hba)} | nuevoNrDosi={nuevo}");
+                Log($"EliminarDeclaracion | dosis restaurada | certId={cert.Id} | HBA={Q(cert.Hba)} | nuevoNrDosi={nuevo}");
             }
 
             foreach (var d in detalles)

@@ -105,6 +105,7 @@ var app = builder.Build();
 var useHttpsFeatures = builder.Configuration.GetValue("Hosting:UseHttps", false);
 
 await EnsureTransferAuditSchemaAsync(app.Services);
+await EnsureDeclaracionSchemaAsync(app.Services);
 WarnIfMailNotConfigured(app);
 
 app.Use(async (context, next) =>
@@ -212,6 +213,32 @@ static async Task EnsureTransferAuditSchemaAsync(IServiceProvider services)
     catch (Exception ex)
     {
         Console.Error.WriteLine($"No se pudo asegurar el esquema de TRANSAN_MAIL_OUTBOX: {ex.Message}");
+        throw;
+    }
+}
+
+static async Task EnsureDeclaracionSchemaAsync(IServiceProvider services)
+{
+    using var scope = services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<hereford_prContext>();
+
+    // Cada línea de inseminación guarda el certificado del que salen sus dosis.
+    // Antes solo se guardaba el HBA, y los certificados sin HBA o con el mismo
+    // HBA (varias cargas de un toro, "NO INDICA") se confundían entre sí al
+    // elegirlos y al descontar o devolver stock. EF lee la columna en toda
+    // consulta de DESEPLA3, así que tiene que existir antes de atender pedidos.
+    // Ver Server/Sql/20261201_desepla3_certif_id.sql.
+    const string desepla3Sql = @"
+        ALTER TABLE `DESEPLA3`
+            ADD COLUMN IF NOT EXISTS `CERTIF_ID` INT(11) NULL DEFAULT NULL;";
+
+    try
+    {
+        await db.Database.ExecuteSqlRawAsync(desepla3Sql);
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"No se pudo asegurar el esquema de DESEPLA3: {ex.Message}");
         throw;
     }
 }
