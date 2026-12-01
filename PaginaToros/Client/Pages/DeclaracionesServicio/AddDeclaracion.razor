@@ -157,6 +157,96 @@
         }
     }
 
+    /* Nombre del toro: una línea con "…" y el nombre completo en el tooltip (title). */
+    .decl-nombre {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Las grillas tienen columnas en px: en pantallas angostas se desplazan
+       horizontalmente dentro de la tarjeta en lugar de aplastar las columnas. */
+    .declaracion-section .rz-data-grid {
+        max-width: 100%;
+    }
+
+    .declaracion-section .rz-data-grid-data {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Títulos largos ("Dosis remanentes") en dos líneas en vez de cortarse. */
+    /* Radzen fija nowrap + ellipsis con más especificidad: se fuerza acá. */
+    .declaracion-section th .rz-column-title,
+    .declaracion-section th .rz-column-title-content {
+        white-space: normal !important;
+        text-overflow: clip !important;
+        line-height: 1.2;
+    }
+
+    /* El input del buscador tiene ancho mínimo intrínseco y en columnas
+       angostas empujaba el ícono fuera de la caja. */
+    .declaracion-form .blazored-typeahead__input {
+        min-width: 0;
+    }
+
+    /* Fecha y cantidad dentro de la grilla más compactas, para que entren
+       todas las columnas en 1366 px sin desplazar. */
+    .declaracion-section .rz-calendar .rz-inputtext,
+    .declaracion-section .rz-spinner-input {
+        font-size: .875rem;
+        padding-left: .5rem;
+        padding-right: .25rem;
+    }
+
+    .declaracion-section-header {
+        flex-wrap: wrap;
+        gap: .5rem 1rem;
+    }
+
+    .declaracion-selector {
+        flex: 1 1 280px;
+    }
+
+    .declaracion-acciones {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: flex-start;
+        gap: .5rem;
+    }
+
+    .declaracion-form .form-label-decl {
+        display: block;
+        margin-bottom: .25rem;
+    }
+
+    @@media (max-width: 767.98px) {
+        .declaracion-section {
+            padding: .75rem;
+            border-radius: 12px;
+        }
+
+        .declaracion-selector {
+            max-width: none;
+            margin-left: 0;
+            flex-basis: 100%;
+        }
+
+        .declaracion-acciones {
+            justify-content: stretch;
+        }
+
+        .declaracion-acciones .btn {
+            flex: 1 1 auto;
+        }
+
+        /* Sin mouse no hay tooltip: en el celular el nombre se muestra completo. */
+        .decl-nombre {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
     }
 </style>
 <button class="bm-title" @onclick="ComeBack"><FeatherArrowLeft Color="Black"></FeatherArrowLeft></button>
@@ -193,10 +283,10 @@ else if (socios.Count > 0)
 {
     <div class="card">
         <div class="card-body">
-            <EditForm Model="@oDeclaracion" OnSubmit="HandleSubmit" autocomplete="off">
+            <EditForm Model="@oDeclaracion" OnSubmit="HandleSubmit" autocomplete="off" class="declaracion-form">
                 <DataAnnotationsValidator />
-                <div class="row" style="width=100%;">
-                    <div class="col-sm">
+                <div class="row g-2 align-items-start">
+                    <div class="col-12 col-md">
                         @if (!esSocio )
                         {
                             <BlazoredTypeahead SearchMethod="BusquedaSocios"
@@ -219,21 +309,17 @@ else if (socios.Count > 0)
                         
                     </div>
 
-                     <div class="col-sm text-end">
-                 
-
-                            @if (Id != 0)
-                            {
-                                <button type="button"
-                                        class="btn btn-danger"
-                                        @onclick="EliminarDeclaracion">
-                                    Eliminar declaración
-                                </button>
-                            }
-                        <button type="submit" class="btn btn-primary mr-2" disabled="@seleccionSocio.EnCurso">Aceptar</button>
-                        
-
-                    </div> 
+                    <div class="col-12 col-md-auto declaracion-acciones">
+                        @if (Id != 0)
+                        {
+                            <button type="button"
+                                    class="btn btn-danger"
+                                    @onclick="EliminarDeclaracion">
+                                Eliminar declaración
+                            </button>
+                        }
+                        <button type="submit" class="btn btn-primary" disabled="@seleccionSocio.EnCurso">Aceptar</button>
+                    </div>
                 </div>
                 <br />
                 @if (isLoadingDependencias)
@@ -267,19 +353,19 @@ else if (socios.Count > 0)
                 }
                 else if (socioSeleccionado != null)
                 {
-                    <div class="row" style="width=100%;">
-                        <div class="col-sm">
-                            <label>Numero de Folio (opcional)</label>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label-decl">Numero de Folio (opcional)</label>
                             <InputNumber class="form-control" @bind-Value="@oDeclaracion.NrFolio" placeholder="Folio" step="1" min="0" inputmode="numeric" pattern="[0-9]*" autocomplete="off" name="folio" autocapitalize="off" spellcheck="false"></InputNumber>
                         </div>
-                        <div class="col-sm">
-                            <label class="col-sm">Fecha de declaracion</label>
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <label class="form-label-decl">Fecha de declaracion</label>
                             <InputDate TValue="DateTime?"
                                        @bind-Value="@oDeclaracion.Fchrecepcion"
-                                       class="form-control w-75" />
+                                       class="form-control" />
                         </div>
-                        <div class="col-sm">
-                            <label class="col-sm">Plantel</label>
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <label class="form-label-decl">Plantel</label>
                             <BlazoredTypeahead Value="Plantelseleccionado"
                                                ValueChanged="OnPlantelSeleccionado"
                                                ValueExpression="@(() => Plantelseleccionado)"
@@ -301,17 +387,17 @@ else if (socios.Count > 0)
                     <br />
                     @if (Plantelseleccionado != null)
                     {
-                        <div class="row" style="width=100%">
-                            <div class="col-sm">
-                                <label>Cantidad de Vientres PR</label>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label-decl">Cantidad de Vientres PR</label>
                                 <div class="card">
                                     <div class="card-body">
                                         <a>@((Plantelseleccionado.Varede ?? 0) + (Plantelseleccionado.Vqssrd ?? 0) + (Plantelseleccionado.Vqcsrd ?? 0))</a>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-sm">
-                                <label>Cantidad de Vientres VIP</label>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label-decl">Cantidad de Vientres VIP</label>
                                 <div class="card">
                                     <div class="card-body">
                                         <a>@((Plantelseleccionado.Varepr ?? 0) + (Plantelseleccionado.Vqcsrp ?? 0) + (Plantelseleccionado.Vqssrp ?? 0))</a>
@@ -323,17 +409,17 @@ else if (socios.Count > 0)
                     }
                     else
                     {
-                        <div class="row" style="width=100%">
-                            <div class="col-sm">
-                                <label>Cantidad de Vientres PR</label>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label-decl">Cantidad de Vientres PR</label>
                                 <div class="card">
                                     <div class="card-body">
                                         <h5></h5>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-sm">
-                                <label>Cantidad de Vientres VIP</label>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label-decl">Cantidad de Vientres VIP</label>
                                 <div class="card">
                                     <div class="card-body">
                                         <h5></h5>
@@ -343,29 +429,24 @@ else if (socios.Count > 0)
                         </div>
                         <br />
                     }
-                    <div class="row" style="width=100%">
-                        <div class="col-sm">
-                            <label>Vientres de Servicio PR</label>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label-decl">Vientres de Servicio PR</label>
                             <RadzenNumeric @bind-Value="oDeclaracion.Cantv" class="w-100"></RadzenNumeric>
                         </div>
-                        <div class="col-sm">
-                            <label>Vientres de Servicio VIP</label>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label-decl">Vientres de Servicio VIP</label>
                             <RadzenNumeric @bind-Value="oDeclaracion.Cantb" class="w-100"></RadzenNumeric>
                         </div>
                     </div>
                     <br />
-                    <div class="row" style="width=100%">
-
-                        <div class="col-sm">
-                        </div>
-                        <div class="col-sm">
-                        </div>
-                        <div class="col-sm">
-                            <label>Tipo de servicio</label>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4 ms-md-auto">
+                            <label class="form-label-decl">Tipo de servicio</label>
                             <RadzenDropDown @bind-Value="tipoTemp"
                                             Data="@tipos"
                                             Change="OnTipoChanged"
-                                            Style="width: 100%; max-width: 400px;" />
+                                            Style="width: 100%;" />
 
                         </div>
                     </div>
@@ -373,21 +454,19 @@ else if (socios.Count > 0)
                     <br />
                     @if (IsNaturalTipo(tipoTemp))
                     {
-                        <label style="text-align:center">Periodo de servicio</label>
-                        <div class="row">
-                            <div class="col-sm">
-                                <label>Desde</label>
-                                <br />
+                        <label class="form-label-decl">Periodo de servicio</label>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label-decl">Desde</label>
                                 <InputDate TValue="DateTime?"
                                            @bind-Value="@oDeclaracion.Desde"
-                                           class="form-control w-75" />
+                                           class="form-control" />
                             </div>
-                            <div class="col-sm">
-                                <label>Hasta</label>
-                                <br />
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label-decl">Hasta</label>
                                 <InputDate TValue="DateTime?"
                                            @bind-Value="@oDeclaracion.Hasta"
-                                           class="form-control w-75" />
+                                           class="form-control" />
                             </div>
                         </div>
                         <br />
@@ -413,34 +492,35 @@ else if (socios.Count > 0)
                                     </BlazoredTypeahead>
                                 </div>
                             </div>
-                            <RadzenDataGrid PageSize="25" Density="Density.Compact" Data="@torosSeleccionados" TItem="Desepla3Data" ColumnWidth="3.33%"
+                            <RadzenDataGrid PageSize="25" Density="Density.Compact" Data="@torosSeleccionados" TItem="Desepla3Data"
                                             EmptyText="Sin registros"
                                             LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center" @ref="gridToro1">
                             <Columns>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="9%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="240px">
                                     <Template Context="data">
                                         @{
                                             var toro = toros.FirstOrDefault(x => string.Equals(T(x.Hba), T(data.original.Hardb), StringComparison.OrdinalIgnoreCase));
+                                            var nombreToro = DisplayOrNoInformado(toro?.NomDad);
                                         }
-                                        @DisplayOrNoInformado(toro?.NomDad)
+                                        <span class="decl-nombre" title="@nombreToro">@nombreToro</span>
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="4.6%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="110px">
                                     <Template Context="data">
                                         @DisplayOrNoInformado(data.original.Hardb)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tatuaje" Width="4.6%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tatuaje" Width="100px">
                                     <Template Context="data">
                                         @DisplayOrNoInformado(data.original.Tatpart)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tipo" Width="4.6%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tipo" Width="140px">
                                     <Template Context="data">
                                         @GetTipToroLabel(data.TipToro)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Quitar" Width="3%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Quitar" Width="70px">
                                     <Template Context="data">
                                         <button class="btn" type="button" title="Eliminar" @onclick="() => RemoveToro(data)"><FeatherTrash2 Size="16" Color="red" /></button>
                                     </Template>
@@ -474,34 +554,35 @@ else if (socios.Count > 0)
                                     </BlazoredTypeahead>
                                 </div>
                             </div>
-                            <RadzenDataGrid PageSize="25" Density="Density.Compact" Data="@torosSeleccionados" TItem="Desepla3Data" ColumnWidth="3.33%"
+                            <RadzenDataGrid PageSize="25" Density="Density.Compact" Data="@torosSeleccionados" TItem="Desepla3Data"
                                             EmptyText="Sin registros"
                                             LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center" @ref="gridToro2">
                             <Columns>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="9%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="170px">
                                     <Template Context="data">
                                         @{
                                             var toro = toros.FirstOrDefault(x => string.Equals(T(x.Hba), T(data.original.Hardb), StringComparison.OrdinalIgnoreCase));
+                                            var nombreToro = DisplayOrNoInformado(toro?.NomDad);
                                         }
-                                        @DisplayOrNoInformado(toro?.NomDad)
+                                        <span class="decl-nombre" title="@nombreToro">@nombreToro</span>
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="3%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="90px">
                                     <Template Context="data">
                                         @DisplayOrNoInformado(data.original.Hardb)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tatuaje" Width="4.6%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tatuaje" Width="75px">
                                     <Template Context="data">
                                         @DisplayOrNoInformado(data.original.Tatpart)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tipo de toro" Width="5%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tipo de toro" Width="110px">
                                     <Template Context="data">
                                         @GetTipToroLabel(data.TipToro)
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Desde" Width="7%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Desde" Width="145px">
                                     <Template Context="data">
                                         <RadzenDatePicker TValue="DateTime"
                                                           @bind-Value="@data.Desde"
@@ -509,10 +590,10 @@ else if (socios.Count > 0)
                                                           InitialViewDate="@data.Desde"
                                                           YearRange="@CalendarYearRange"
                                                           CurrentDateChanged="@(currentDate => UpdateToroDesdeCurrentDate(data, currentDate))"
-                                                          Style="width: 100%; min-width: 110px;" />
+                                                          Style="width: 100%; min-width: 120px;" />
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Hasta" Width="7%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Hasta" Width="145px">
                                     <Template Context="data">
                                         <RadzenDatePicker TValue="DateTime"
                                                           @bind-Value="@data.Hasta"
@@ -520,15 +601,15 @@ else if (socios.Count > 0)
                                                           InitialViewDate="@data.Hasta"
                                                           YearRange="@CalendarYearRange"
                                                           CurrentDateChanged="@(currentDate => UpdateToroHastaCurrentDate(data, currentDate))"
-                                                          Style="width: 100%; min-width: 110px;" />
+                                                          Style="width: 100%; min-width: 120px;" />
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Cant Vientres" Width="5%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Cant Vientres" Width="95px">
                                     <Template Context="data">
                                         <RadzenNumeric @bind-Value="data.original.Cantv" Min="0" class="w-100"></RadzenNumeric>
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Quitar" Width="4%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Quitar" Width="60px">
                                     <Template Context="data">
                                         <button class="btn" type="button" title="Eliminar" @onclick="() => RemoveToro(data)"><FeatherTrash2 Size="16" Color="red" /></button>
                                     </Template>
@@ -561,39 +642,42 @@ else if (socios.Count > 0)
                                     </BlazoredTypeahead>
                                 </div>
                             </div>
-                            <RadzenDataGrid PageSize="25" Density="Density.Compact" Data="@certificadosSeleccionados" TItem="Desepla3Data" ColumnWidth="3.33%"
+                            <RadzenDataGrid PageSize="25" Density="Density.Compact" Data="@certificadosSeleccionados" TItem="Desepla3Data"
                                             EmptyText="Sin registros"
                                             LogicalFilterOperator="LogicalFilterOperator.Or" PagerHorizontalAlign="HorizontalAlign.Center" @ref="gridCertif">
                             <Columns>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="9%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Nombre" Width="170px">
                                     <Template Context="data">
-                                        @(FindCertificado(data.original)?.NomDad ?? "-")
+                                        @{
+                                            var nombreCert = T(FindCertificado(data.original)?.NomDad) is { Length: > 0 } n ? n : "-";
+                                        }
+                                        <span class="decl-nombre" title="@nombreCert">@nombreCert</span>
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="7.34%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="HBA" Width="90px">
                                     <Template Context="data">
                                         @data.original.Hardb
                                     </Template>
                                 </RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tatuaje" Width="7%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Tatuaje" Width="75px">
                                     <Template Context="data">
                                         @data.original.Tatpart
                                     </Template>
                                 </RadzenDataGridColumn>
 
-                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Dosis Reman" Width="5%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Dosis remanentes" Width="90px">
                                     <Template Context="data">
                                         @GetDosisRemanDisplay(data?.original)
                                     </Template>
                                 </RadzenDataGridColumn>
 
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Vientres" Width="6%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Vientres" Width="95px">
                                     <Template Context="data">
                                         <RadzenNumeric @bind-Value="data.original.Cantv" class="w-100"></RadzenNumeric>
                                     </Template>
                                 </RadzenDataGridColumn>
 
-                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Dosis Necesaria" Width="5%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Property="" Title="Dosis necesarias" Width="90px">
                                     <Template Context="data">
                                         @if (data.original.Cantv != null)
                                         {
@@ -618,7 +702,7 @@ else if (socios.Count > 0)
                                     </Template>
                                 </RadzenDataGridColumn>
 
-                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Desde" Width="9%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Desde" Width="145px">
                                     <Template Context="data">
                                         <RadzenDatePicker TValue="DateTime"
                                                           @bind-Value="data.Desde"
@@ -626,11 +710,11 @@ else if (socios.Count > 0)
                                                           InitialViewDate="@data.Desde"
                                                           YearRange="@CalendarYearRange"
                                                           CurrentDateChanged="@(currentDate => UpdateCertifDesdeCurrentDate(data, currentDate))"
-                                                          Style="width: 100%; min-width: 110px;" />
+                                                          Style="width: 100%; min-width: 120px;" />
                                     </Template>
                                 </RadzenDataGridColumn>
 
-                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Hasta" Width="9%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Hasta" Width="145px">
                                     <Template Context="data">
                                         <RadzenDatePicker TValue="DateTime"
                                                           @bind-Value="data.Hasta"
@@ -638,11 +722,11 @@ else if (socios.Count > 0)
                                                           InitialViewDate="@data.Hasta"
                                                           YearRange="@CalendarYearRange"
                                                           CurrentDateChanged="@(currentDate => UpdateCertifHastaCurrentDate(data, currentDate))"
-                                                          Style="width: 100%; min-width: 110px;" />
+                                                          Style="width: 100%; min-width: 120px;" />
                                     </Template>
                                 </RadzenDataGridColumn>
 
-                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Quitar" Width="4%">
+                                <RadzenDataGridColumn TItem="Desepla3Data" Title="Quitar" Width="60px">
                                     <Template Context="data">
                                         <button class="btn" type="button" title="Eliminar" @onclick="() => RemoveCertif(data)">
                                             <FeatherTrash2 Size="16" Color="red" />
