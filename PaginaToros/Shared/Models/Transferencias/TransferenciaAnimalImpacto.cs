@@ -11,8 +11,10 @@ namespace PaginaToros.Shared.Models
         public string DestinoLabel { get; set; } = string.Empty;
         public double OrigenAntes { get; set; }
         public double OrigenDespues { get; set; }
-        public double DestinoAntes { get; set; }
-        public double DestinoDespues { get; set; }
+        // Null cuando la transferencia no tiene plantel destino (comprador no socio):
+        // en ese caso sólo se descuenta el stock del plantel origen.
+        public double? DestinoAntes { get; set; }
+        public double? DestinoDespues { get; set; }
         public int Cantidad { get; set; }
     }
 
@@ -50,26 +52,21 @@ namespace PaginaToros.Shared.Models
                 return false;
             }
 
-            if (destino is null || string.IsNullOrWhiteSpace(destino.Placod))
-            {
-                error = "No hay plantel de destino seleccionado.";
-                return false;
-            }
-
+            var tieneDestino = destino != null && !string.IsNullOrWhiteSpace(destino.Placod);
             var cantidad = transan.CantHem ?? 0;
             var origenAntes = GetPlantelFieldValue(origen, fieldName);
-            var destinoAntes = GetPlantelFieldValue(destino, fieldName);
+            double? destinoAntes = tieneDestino ? GetPlantelFieldValue(destino!, fieldName) : null;
 
             impacto = new TransferenciaAnimalImpacto
             {
                 FieldName = fieldName,
                 BucketLabel = GetBucketLabel(fieldName),
                 OrigenLabel = $"{origen.Placod} - {origenAntes:0}",
-                DestinoLabel = $"{destino.Placod} - {destinoAntes:0}",
+                DestinoLabel = tieneDestino ? $"{destino!.Placod} - {destinoAntes:0}" : "Sin plantel destino",
                 OrigenAntes = origenAntes,
                 OrigenDespues = origenAntes - cantidad,
                 DestinoAntes = destinoAntes,
-                DestinoDespues = destinoAntes + cantidad,
+                DestinoDespues = tieneDestino ? destinoAntes + cantidad : null,
                 Cantidad = cantidad
             };
 
