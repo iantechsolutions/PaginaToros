@@ -403,9 +403,7 @@ namespace PaginaToros.Server.Controllers
 
                     var prevCantHem = existing.CantHem ?? 0;
                     var seller = await ResolveTransferPlantelAsync(existing.PlantOrigenId, existing.Plant, "de origen");
-                    var buyer = !string.IsNullOrWhiteSpace(existing.NvoPla) || existing.PlantDestinoId.HasValue
-                        ? await ResolveTransferPlantelAsync(existing.PlantDestinoId, existing.NvoPla, "de destino")
-                        : null;
+                    var buyer = await ResolveOptionalTransferPlantelAsync(existing.PlantDestinoId, existing.NvoPla, "de destino");
 
                     var field = TransferenciaAnimalImpactoHelper.ResolveFieldName(existing.Tiphac, existing.Hemsta, existing.Tipohem, out var fieldError);
                     if (string.IsNullOrWhiteSpace(field))
@@ -443,8 +441,8 @@ namespace PaginaToros.Server.Controllers
                         BucketLabel = TransferenciaAnimalImpactoHelper.GetBucketLabel(field),
                         OrigenAntes = TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(sellerSnapshot, field) - prevCantHem,
                         OrigenDespues = TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(sellerSnapshot, field),
-                        DestinoAntes = buyerSnapshot != null ? TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(buyerSnapshot, field) + prevCantHem : 0,
-                        DestinoDespues = buyerSnapshot != null ? TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(buyerSnapshot, field) : 0,
+                        DestinoAntes = buyerSnapshot != null ? TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(buyerSnapshot, field) + prevCantHem : null,
+                        DestinoDespues = buyerSnapshot != null ? TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(buyerSnapshot, field) : null,
                         Cantidad = prevCantHem
                     };
 
@@ -546,7 +544,7 @@ namespace PaginaToros.Server.Controllers
 
                     var impacto = await ApplyTransferChangesAsync(request.Transan);
                     var sellerPlant = await ResolveTransferPlantelAsync(request.Transan.PlantOrigenId, request.Transan.Plant, "de origen");
-                    var buyerPlant = await ResolveTransferPlantelAsync(request.Transan.PlantDestinoId, request.Transan.NvoPla, "de destino");
+                    var buyerPlant = await ResolveOptionalTransferPlantelAsync(request.Transan.PlantDestinoId, request.Transan.NvoPla, "de destino");
                     ApplyTransferPlantelMetadata(transan, sellerPlant, buyerPlant);
                     ApplyTransferPlantelMetadata(request.Transan, sellerPlant, buyerPlant);
                     _logger.LogInformation("Transan.Guardar impacto calculado. Bucket={Bucket} OrigenAntes={OrigenAntes} OrigenDespues={OrigenDespues} DestinoAntes={DestinoAntes} DestinoDespues={DestinoDespues}",
@@ -681,7 +679,7 @@ namespace PaginaToros.Server.Controllers
                     _logger.LogInformation("Transan.Editar stock anterior revertido. TransanId={TransanId}", existing.Id);
                     var impacto = await ApplyTransferChangesAsync(request.Transan);
                     var sellerPlant = await ResolveTransferPlantelAsync(request.Transan.PlantOrigenId, request.Transan.Plant, "de origen");
-                    var buyerPlant = await ResolveTransferPlantelAsync(request.Transan.PlantDestinoId, request.Transan.NvoPla, "de destino");
+                    var buyerPlant = await ResolveOptionalTransferPlantelAsync(request.Transan.PlantDestinoId, request.Transan.NvoPla, "de destino");
                     ApplyTransferPlantelMetadata(existing, sellerPlant, buyerPlant);
                     ApplyTransferPlantelMetadata(request.Transan, sellerPlant, buyerPlant);
                     _logger.LogInformation("Transan.Editar nuevo impacto calculado. TransanId={TransanId} Bucket={Bucket} OrigenAntes={OrigenAntes} OrigenDespues={OrigenDespues} DestinoAntes={DestinoAntes} DestinoDespues={DestinoDespues}",
@@ -841,9 +839,8 @@ namespace PaginaToros.Server.Controllers
             if (string.IsNullOrWhiteSpace(transan.Plant))
                 errores.Add("Debés seleccionar un plantel de origen.");
 
-            if (string.IsNullOrWhiteSpace(transan.NvoPla))
-                errores.Add("Debés seleccionar un plantel de destino.");
-            else if (transan.NvoPla.Length > TransferenciaCampoLimites.PlantelCodigo)
+            // El plantel destino es opcional: si el comprador no es socio no tiene plantel.
+            if (!string.IsNullOrWhiteSpace(transan.NvoPla) && transan.NvoPla.Length > TransferenciaCampoLimites.PlantelCodigo)
                 errores.Add($"El código del plantel de destino supera el largo permitido (máx {TransferenciaCampoLimites.PlantelCodigo} caracteres).");
 
             if (!string.IsNullOrWhiteSpace(transan.Plant) && transan.Plant.Length > TransferenciaCampoLimites.PlantelCodigo)
@@ -884,7 +881,7 @@ namespace PaginaToros.Server.Controllers
             Plantel? buyerPlant = null;
             try
             {
-                buyerPlant = await ResolveTransferPlantelAsync(
+                buyerPlant = await ResolveOptionalTransferPlantelAsync(
                     request.PlantDestinoId ?? transan.PlantDestinoId,
                     transan.NvoPla,
                     "de destino");
@@ -1167,10 +1164,10 @@ namespace PaginaToros.Server.Controllers
         private async Task<TransferenciaAnimalImpacto> ApplyTransferChangesAsync(TransanDTO request)
         {
             var sellerPlant = await ResolveTransferPlantelAsync(request.PlantOrigenId, request.Plant, "de origen");
-            var buyerPlant = await ResolveTransferPlantelAsync(request.PlantDestinoId, request.NvoPla, "de destino");
+            var buyerPlant = await ResolveOptionalTransferPlantelAsync(request.PlantDestinoId, request.NvoPla, "de destino");
 
             var sellerSnapshot = _mapper.Map<PlantelDTO>(sellerPlant);
-            var buyerSnapshot = _mapper.Map<PlantelDTO>(buyerPlant);
+            var buyerSnapshot = buyerPlant != null ? _mapper.Map<PlantelDTO>(buyerPlant) : null;
 
             if (!TransferenciaAnimalImpactoHelper.TryBuildImpacto(request, sellerSnapshot, buyerSnapshot, out var impacto, out var error))
                 throw new Exception(error ?? "No se pudo determinar el impacto de la transferencia.");
@@ -1181,7 +1178,7 @@ namespace PaginaToros.Server.Controllers
             var cantHem = request.CantHem ?? 0;
             _logger.LogInformation("Transan.Impacto calculado. PlantelOrigenId={OrigenId} PlantelDestinoId={DestinoId} Campo={Campo} Cantidad={Cantidad} OrigenAntes={OrigenAntes} DestinoAntes={DestinoAntes}",
                 sellerPlant.Id,
-                buyerPlant.Id,
+                buyerPlant?.Id,
                 impacto.FieldName,
                 cantHem,
                 impacto.OrigenAntes,
@@ -1202,16 +1199,20 @@ namespace PaginaToros.Server.Controllers
                 _logger.LogInformation("Transan.Impacto origen aplicado. PlantelId={PlantelId} Campo={Campo} Antes={Antes} Despues={Despues}",
                     sellerPlant.Id, impacto.FieldName, sellerValue, sellerValue - cantHem);
 
-                var buyerValue = TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(buyerSnapshot, impacto.FieldName);
-                SetPlantelFieldValue(buyerPlant, impacto.FieldName, buyerValue + cantHem);
-                buyerPlant.FchUsu = DateTime.Now;
-                db.Planteles.Update(buyerPlant);
-                _logger.LogInformation("Transan.Impacto destino aplicado. PlantelId={PlantelId} Campo={Campo} Antes={Antes} Despues={Despues}",
-                    buyerPlant.Id, impacto.FieldName, buyerValue, buyerValue + cantHem);
+                // Sin plantel destino (comprador no socio) las hembras salen del stock y no entran a otro plantel.
+                if (buyerPlant != null && buyerSnapshot != null)
+                {
+                    var buyerValue = TransferenciaAnimalImpactoHelper.GetPlantelFieldValue(buyerSnapshot, impacto.FieldName);
+                    SetPlantelFieldValue(buyerPlant, impacto.FieldName, buyerValue + cantHem);
+                    buyerPlant.FchUsu = DateTime.Now;
+                    db.Planteles.Update(buyerPlant);
+                    _logger.LogInformation("Transan.Impacto destino aplicado. PlantelId={PlantelId} Campo={Campo} Antes={Antes} Despues={Despues}",
+                        buyerPlant.Id, impacto.FieldName, buyerValue, buyerValue + cantHem);
+                }
 
                 var writes = await db.SaveChangesAsync();
                 _logger.LogInformation("Transan.Impacto SaveChanges completado. Writes={Writes} OrigenPlantelId={OrigenPlantelId} DestinoPlantelId={DestinoPlantelId}",
-                    writes, sellerPlant.Id, buyerPlant.Id);
+                    writes, sellerPlant.Id, buyerPlant?.Id);
             }
 
             return impacto;
@@ -1224,9 +1225,7 @@ namespace PaginaToros.Server.Controllers
                 return;
 
             var sellerPlant = await ResolveTransferPlantelAsync(existing.PlantOrigenId, existing.Plant, "de origen");
-            var buyerPlant = !string.IsNullOrWhiteSpace(existing.NvoPla) || existing.PlantDestinoId.HasValue
-                ? await ResolveTransferPlantelAsync(existing.PlantDestinoId, existing.NvoPla, "de destino")
-                : null;
+            var buyerPlant = await ResolveOptionalTransferPlantelAsync(existing.PlantDestinoId, existing.NvoPla, "de destino");
 
             var field = TransferenciaAnimalImpactoHelper.ResolveFieldName(existing.Tiphac, existing.Hemsta, existing.Tipohem, out var error);
             if (string.IsNullOrWhiteSpace(field))
@@ -1258,6 +1257,15 @@ namespace PaginaToros.Server.Controllers
 
             var writes = await db.SaveChangesAsync();
             _logger.LogInformation("Transan.Revertir SaveChanges completado. Writes={Writes} TransanId={TransanId}", writes, existing.Id);
+        }
+
+        // El plantel destino es opcional (comprador no socio): sin Id ni código no hay plantel.
+        private async Task<Plantel?> ResolveOptionalTransferPlantelAsync(int? plantelId, string? plantelCodigo, string descripcion)
+        {
+            if ((!plantelId.HasValue || plantelId.Value <= 0) && string.IsNullOrWhiteSpace(plantelCodigo))
+                return null;
+
+            return await ResolveTransferPlantelAsync(plantelId, plantelCodigo, descripcion);
         }
 
         private async Task<Plantel> ResolveTransferPlantelAsync(int? plantelId, string? plantelCodigo, string descripcion)
@@ -1323,22 +1331,22 @@ namespace PaginaToros.Server.Controllers
         // La auditoría se arma desde el DTO, no desde la entidad, así que si el
         // snapshot sólo se aplica a la entidad el audit queda sin código ni año de
         // plantel. Se aplica a los dos.
-        private static void ApplyTransferPlantelMetadata(TransanDTO target, Plantel sellerPlant, Plantel buyerPlant)
+        private static void ApplyTransferPlantelMetadata(TransanDTO target, Plantel sellerPlant, Plantel? buyerPlant)
         {
             target.PlantOrigenCodigo = sellerPlant.Placod;
             target.PlantOrigenAnioex = sellerPlant.Anioex;
-            target.PlantDestinoCodigo = buyerPlant.Placod;
-            target.PlantDestinoAnioex = buyerPlant.Anioex;
+            target.PlantDestinoCodigo = buyerPlant?.Placod;
+            target.PlantDestinoAnioex = buyerPlant?.Anioex;
         }
 
-        private static void ApplyTransferPlantelMetadata(Transan target, Plantel sellerPlant, Plantel buyerPlant)
+        private static void ApplyTransferPlantelMetadata(Transan target, Plantel sellerPlant, Plantel? buyerPlant)
         {
             // Guardamos un snapshot mínimo del plantel asociado para que la transferencia
             // conserve el código y el año aunque luego cambie el registro original.
             target.PlantOrigenCodigo = sellerPlant.Placod;
             target.PlantOrigenAnioex = sellerPlant.Anioex;
-            target.PlantDestinoCodigo = buyerPlant.Placod;
-            target.PlantDestinoAnioex = buyerPlant.Anioex;
+            target.PlantDestinoCodigo = buyerPlant?.Placod;
+            target.PlantDestinoAnioex = buyerPlant?.Anioex;
         }
 
         private async Task QueueTransferNotificationAsync(TransanSaveRequestDTO request, Transan transan, bool isEdit)
@@ -1434,7 +1442,7 @@ namespace PaginaToros.Server.Controllers
           {BuildEmailRow("Socio vendedor", transan.Vnom)}
           {BuildEmailRow("Plantel origen", transan.Plant)}
           {BuildEmailRow("Socio comprador", string.IsNullOrWhiteSpace(transan.Cnom) ? "(No informado)" : transan.Cnom)}
-          {BuildEmailRow("Plantel destino", transan.NvoPla)}
+          {BuildEmailRow("Plantel destino", string.IsNullOrWhiteSpace(transan.NvoPla) ? "(No informado)" : transan.NvoPla)}
           {BuildEmailRow("Tipo de hacienda", FormatTiphac(transan.Tiphac))}
           {BuildEmailRow("Sexo de los animales", FormatTipani(transan.Tipani))}
           {BuildEmailRow("Estado de las hembras", FormatHemsta(transan.Hemsta))}

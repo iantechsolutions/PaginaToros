@@ -117,6 +117,45 @@ public class TransanControllerTests
     }
 
     [Fact]
+    public async Task Guardar_SinPlantelDestino_SoloDescuentaOrigen_YEliminarLoRevierte()
+    {
+        using var scope = CreateContext();
+        Seed(scope.Context);
+
+        // Comprador que no es socio: sin socio comprador ni plantel destino.
+        var request = BuildCreateRequest();
+        request.Transan!.Scom = null;
+        request.Transan.Cnom = null;
+        request.Transan.NvoPla = null;
+        request.Transan.PlantDestinoId = null;
+        request.CompradorId = null;
+        request.MailComprador = null;
+        request.PlantDestinoId = null;
+
+        var controller = CreateController(scope.Context);
+        var createResult = await controller.Guardar(request);
+        var createOk = Assert.IsType<OkObjectResult>(createResult);
+        var created = Assert.IsType<Respuesta<TransanDTO>>(createOk.Value).List!;
+
+        Assert.Null(created.NvoPla);
+        Assert.Null(created.PlantDestinoId);
+        Assert.Equal(8, (await scope.Context.Planteles.FirstAsync(x => x.Id == 1)).Varede);
+        Assert.Equal(5, (await scope.Context.Planteles.FirstAsync(x => x.Id == 2)).Varede);
+
+        var audit = await scope.Context.TransanTransferAudits.FirstAsync(x => x.TransanId == created.Id);
+        Assert.Equal(10, audit.OrigenAntes);
+        Assert.Equal(8, audit.OrigenDespues);
+        Assert.Null(audit.DestinoAntes);
+        Assert.Null(audit.DestinoDespues);
+
+        var deleteResult = await controller.Eliminar(created.Id);
+        var deleteOk = Assert.IsType<ObjectResult>(deleteResult);
+        Assert.Equal(StatusCodes.Status200OK, deleteOk.StatusCode);
+        Assert.Equal(10, (await scope.Context.Planteles.FirstAsync(x => x.Id == 1)).Varede);
+        Assert.Equal(5, (await scope.Context.Planteles.FirstAsync(x => x.Id == 2)).Varede);
+    }
+
+    [Fact]
     public async Task Guardar_AcceptsRealWorldPlantelCodesAndVipHacienda()
     {
         // Regresion: PLANT/NVO_PLA eran varchar(4) y TIPHAC varchar(4), pero

@@ -197,7 +197,7 @@
                     </div>
                 </div>
                 <div class="col-sm">
-                    <label>Plantel Destino</label>
+                    <label>Plantel Destino (Opcional)</label>
                     <div class="d-flex align-items-end">
                         <BlazoredTypeahead class="plantel-typeahead flex-grow-1" SearchMethod="BusquedaPlantelesComprador" placeholder="Busque plantel por numero" EnableDropDown="true" TItem="PlantelDTO" TValue="PlantelDTO" Value="plantelDestino" ValueChanged="OnPlantelDestinoChanged" ValueExpression="@(() => plantelDestino)">
                             <SelectedTemplate Context="eleccion">
@@ -308,9 +308,16 @@
                             </div>
                             <div>
                                 <span class="text-muted">Plantel Destino:</span>
-                                <span class="font-weight-bold">@preview.Impacto.DestinoAntes</span>
-                                <span class="text-muted mx-1">→</span>
-                                <span class="font-weight-bold">@preview.Impacto.DestinoDespues</span>
+                                @if (preview.Impacto.DestinoAntes.HasValue)
+                                {
+                                    <span class="font-weight-bold">@preview.Impacto.DestinoAntes</span>
+                                    <span class="text-muted mx-1">→</span>
+                                    <span class="font-weight-bold">@preview.Impacto.DestinoDespues</span>
+                                }
+                                else
+                                {
+                                    <span class="font-weight-bold">Sin plantel destino</span>
+                                }
                             </div>
                         </div>
                     </div>
@@ -479,8 +486,8 @@ else
         var hayPlantelOrigen = plantelOrigen != null && !string.IsNullOrWhiteSpace(plantelOrigen.Placod);
         if (!hayPlantelOrigen) errores.Add("Debés seleccionar el Plantel Origen.");
 
+        // El plantel destino es opcional: un comprador que no es socio no tiene plantel.
         var hayPlantelDestino = plantelDestino != null && !string.IsNullOrWhiteSpace(plantelDestino.Placod);
-        if (!hayPlantelDestino) errores.Add("Debés seleccionar el Plantel Destino.");
         if (hayPlantelOrigen && hayPlantelDestino && plantelOrigen.Placod == plantelDestino.Placod)
             errores.Add("El plantel de origen y el plantel de destino no pueden ser el mismo.");
 
@@ -558,9 +565,9 @@ else
         oTransan.Scom = hayComprador ? socioComprador.Scod?.ToString() : null;
 
         oTransan.Plant = plantelOrigen.Placod;
-        oTransan.NvoPla = plantelDestino.Placod;
+        oTransan.NvoPla = hayPlantelDestino ? plantelDestino!.Placod : null;
         oTransan.PlantOrigenId = plantelOrigen.Id;
-        oTransan.PlantDestinoId = plantelDestino.Id;
+        oTransan.PlantDestinoId = hayPlantelDestino ? plantelDestino!.Id : null;
 
         var request = new TransanSaveRequestDTO
         {
@@ -569,7 +576,7 @@ else
             CompradorId = hayComprador ? socioComprador.Id : null,
             MailComprador = hayComprador ? direccionCompra : null,
             PlantOrigenId = plantelOrigen.Id,
-            PlantDestinoId = plantelDestino.Id
+            PlantDestinoId = hayPlantelDestino ? plantelDestino!.Id : null
         };
 
         // Sin este try/catch, una respuesta que no sea JSON (500 sin cuerpo, sesión
@@ -683,7 +690,7 @@ else
 
     private bool TieneImpactoPosible()
     {
-        return PuedeVerPlantel(plantelOrigen) && PuedeVerPlantel(plantelDestino);
+        return PuedeVerPlantel(plantelOrigen);
     }
 
     private void RecalcularEstadosHembras(object? _ = null)
